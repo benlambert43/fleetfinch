@@ -132,6 +132,20 @@ Left alone without a trial, because of what they do: profiles and certificates (
 
 Location Services and Bluetooth stay because they are wanted, not because the device needs them: `locationd`, and `BTServer` with its four helpers, `BlueTool` and the four accessory services of the dock connector (`iapd`, `iap2d`, `iapauthd`, `iaptransportd`). The now-playing service (`mediaremoted`) stays with them, because it hands the play and pause buttons of a headset or speaker to the app that is playing. The fourth test removed all of these without a fault. They were put back afterwards and taken off the list. Together they cost 20 MB of the system volume and about 24 MB of free memory.
 
+### What the system log shows afterwards
+
+A device without the list still asks for a few of the removed services. Each request below comes a set number of times and then stops, and none of them is a fault. They were counted over 46 hours on the test iPad, most of them spent asleep on battery, in which no service restarted, no crash report was written and no memory was paged out.
+
+| When                                                        | What the system log shows                                                                                                    | Why                                                                                                |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| While sound or video plays                                  | `rtcreporting`: "The connection to service named com.apple.rtcreportingd was invalidated", about a dozen lines for each play | The media service reports on playback to a service that is removed                                 |
+| At the first wake after midnight, and when the screen wakes | `SpringBoard`: "Received error from calaccessd connection" and "Error getting all calendars", 10 to 14 lines                 | The Home screen asks the calendar service for the day                                              |
+| Every two to three hours                                    | `com.apple.CDScheduler`: "Failed to get forecast" and "Failed to read UserNextSleepPeriod from contextstore", seven lines    | The scheduler of background jobs has no usage predictions to go by, and runs its jobs all the same |
+| At each start                                               | `kbd` asks once for `com.apple.bird.token`, and `SpringBoard` once for `com.apple.calaccessd`, two lines each                | The keyboard looks for iCloud Drive, the Home screen for the calendar                              |
+| When Game Center is opened in Settings                      | `Preferences`: "Could not get services from gamed", twice                                                                    | Settings keeps its Game Center, iCloud and iTunes & App Store rows                                 |
+
+Two more look like trouble and are iOS's own, logged before anything was removed: the "Error requesting proactive time check job" of `timed` at each of its clock checks, and the "assertion failed" lines of launchd at a start. Asleep on battery, the device wakes itself for six seconds about once an hour for that clock check.
+
 ### What the list was tested on
 
 Everything on the list was removed from an iPad 2 (`iPad2,1`) on iOS 9.3.5, four ways:

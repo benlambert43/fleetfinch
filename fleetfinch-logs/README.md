@@ -45,7 +45,7 @@ A log line is `time`, `level`, `source` and `message`, separated by tabs. The ti
 
 A line goes into the file for the hour in which it is written. Nearly always that is the hour in its own time, but a line recorded late keeps its own time: the boot record places each process at the moment it began, and the system log hands over messages from before the service connected.
 
-Every hour the service tidies the store:
+Every hour the service tidies the store. The hour is counted by the clock, so on a device that sleeps the tidying is done at the first wake after it has passed:
 
 - Files older than **24 hours** are compressed into the archive.
 - Archived files older than **a week** are deleted.
@@ -92,7 +92,7 @@ iOS treats a launch daemon it has no rules for as idle: launchd may kill it with
 
 A locked iPad on battery goes to sleep about five seconds after it last woke, and the service's clocks stop with it: nothing is sampled and nothing is written until it wakes. The service does not keep the device awake and never wakes it.
 
-Each sleep and each wake is a line in Power, with how long the device slept and what woke it. On waking, the service at once reads the kernel's messages and the process table, takes a resource sample, battery included, if the last one is more than 30 seconds old, and brings its status up to date, so a wake of a few seconds is recorded in full. Kernel messages carry no time of their own and are stamped when they are read, so what the kernel printed while going to sleep is stamped at the next wake. Going to sleep and waking make the kernel print about as much as its 4 KB buffer holds, so now and then the Kernel log loses the first lines of that and says so. The System Log has the same messages, all of them, with the system's own times.
+Each sleep and each wake is a line in Power, with how long the device slept and what woke it. On waking, the service at once reads the kernel's messages and the process table, takes a resource sample, battery included, if the last one is more than 30 seconds old, and brings its status up to date, so a wake of a few seconds is recorded in full. It also tidies the store then, if the last tidying is 54 minutes old or more by the clock. Its other schedules count only the time the device is awake: the listing of what is installed, the snapshots, the trace and the import of dumps come round as slowly as the device is awake little. Kernel messages carry no time of their own and are stamped when they are read, so what the kernel printed while going to sleep is stamped at the next wake. Going to sleep and waking make the kernel print about as much as its 4 KB buffer holds, so now and then the Kernel log loses the first lines of that and says so. The System Log has the same messages, all of them, with the system's own times.
 
 Any packet sent to the device over Wi-Fi wakes it: a new connection, a keep-alive probe on an open SSH session, even the acknowledgement of something the device sent. The kernel prints the packet that woke it, which both the Kernel log and the System Log keep. `finchlog read --follow` and `finchlog tail -f` therefore print nothing from the moment the device starts going to sleep until it wakes: the acknowledgement of a line sent in that moment would reach the device after it slept and wake it again.
 

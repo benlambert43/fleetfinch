@@ -48,6 +48,9 @@ static const NSTimeInterval FLInventoryFirst = 60;
 static const NSTimeInterval FLInventoryCheck = 600;
 static const NSTimeInterval FLInventoryRetry = 3600;
 static const NSTimeInterval FLTrafficInterval = 60;
+static const NSTimeInterval FLMaintainEvery = 60 * 60;
+static const NSTimeInterval FLMaintainSlack = 6 * 60;
+static const NSTimeInterval FLMaintainFirst = 90;
 static NSString *const FLInventoryKept = @"inventory";
 static NSString *const FLInstalledProgram = @"/usr/bin/finchlog";
 
@@ -354,6 +357,14 @@ static void FLMaintain(void) {
   }
 }
 
+static void FLMaintainIfDue(void) {
+  NSDate *last = FLLastMaintenance[@"at"];
+  NSTimeInterval waited = -(last ?: FLStarted).timeIntervalSinceNow;
+  if (waited >= (last != nil ? FLMaintainEvery - FLMaintainSlack : FLMaintainFirst)) {
+    FLMaintain();
+  }
+}
+
 static void FLImport(void) {
   NSDictionary *result = [FLImports scan];
   FLLastImport = @{@"at" : [NSDate date], @"result" : result ?: @{}};
@@ -638,6 +649,7 @@ static void FLCatchUp(void) {
     FLSampleResources();
     FLEveryResources(interval);
   }
+  FLMaintainIfDue();
   FLWriteStatus();
   [FLRunLedger saveIfDue];
 }
@@ -665,7 +677,7 @@ static void FLSchedule(void) {
   FLEvery(@"apps", FLRecords(@"app") ? FLAppsInterval : 0, FLAppsFirst, ^{
     [FLProcesses checkApps];
   });
-  FLEvery(@"maintain", 60 * 60, 90, ^{
+  FLEvery(@"maintain", FLMaintainEvery, FLMaintainFirst, ^{
     FLMaintain();
   });
   FLEvery(@"snapshot", FLRecords(@"snapshot") ? 600 : 0, 600, ^{
