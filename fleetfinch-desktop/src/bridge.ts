@@ -12,7 +12,6 @@ import type {
   DeviceInventoryResult,
   DevicePackageInstall,
   DevicePackageRemoval,
-  DeviceTaskEvent,
 } from "@/deviceApps.ts";
 import type {
   BackupExport,
@@ -24,6 +23,7 @@ import type {
 } from "@/devices.ts";
 import type { LogDumpImport, LogsSnapshot, LogsUpdate } from "@/logs.ts";
 import type { MenuAction } from "@/menu.ts";
+import type { TaskEvent } from "@/tasks.ts";
 
 export const windowMaximizedChannel = "windowMaximized";
 
@@ -47,6 +47,7 @@ export interface BridgeMethods {
   setDeviceLogTail: (enabled: boolean) => Promise<void>;
   importLogDump: (address: string | null) => Promise<LogDumpImport>;
   getDeviceApps: (address: string) => Promise<DeviceInventoryResult>;
+  refreshDeviceApps: (address: string) => Promise<DeviceInventoryResult>;
   installDevicePackage: (
     address: string,
     expected: string | null,
@@ -67,7 +68,7 @@ export interface Bridge extends BridgeMethods {
   ) => () => void;
   onBuildToolsLog: (listener: (line: BuildToolsLogLine) => void) => () => void;
   onLogs: (listener: (update: LogsUpdate) => void) => () => void;
-  onDeviceTask: (listener: (event: DeviceTaskEvent) => void) => () => void;
+  onTask: (listener: (event: TaskEvent) => void) => () => void;
 }
 
 declare global {

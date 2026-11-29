@@ -73,20 +73,29 @@ const plistTests = [
   `${daemonFolder}/*.plist`,
 ];
 
+const plistPaths = plistTests.map((test) => `-path '${test}'`).join(" -o ");
+
+const inventorySections = [
+  ["packages", `dpkg-query -W -f='${packageFormat}' 2>/dev/null`],
+  ["files", `grep -H -E '${ownedPattern}' ${listFolder}/*.list 2>/dev/null`],
+  ["volumes", "df -k / /private/var 2>/dev/null"],
+  ["services", "launchctl list 2>/dev/null"],
+  [
+    archiveSection,
+    `find ${plistRoots.join(" ")} -maxdepth 4 \\( ${plistPaths} \\) -print0 2>/dev/null | tar -cf - --null -T - 2>/dev/null`,
+  ],
+] as const;
+
+export const inventoryCommands = inventorySections.map(
+  ([, command]) => command,
+);
+
 export const inventoryCommand = [
   `export PATH=${devicePath}`,
-  `echo '${marker} packages'`,
-  `dpkg-query -W -f='${packageFormat}' 2>/dev/null`,
-  `echo '${marker} files'`,
-  `grep -H -E '${ownedPattern}' ${listFolder}/*.list 2>/dev/null`,
-  `echo '${marker} volumes'`,
-  "df -k / /private/var 2>/dev/null",
-  `echo '${marker} services'`,
-  "launchctl list 2>/dev/null",
-  `echo '${marker} ${archiveSection}'`,
-  `find ${plistRoots.join(" ")} -maxdepth 4 \\( ${plistTests
-    .map((test) => `-path '${test}'`)
-    .join(" -o ")} \\) -print0 2>/dev/null | tar -cf - --null -T - 2>/dev/null`,
+  ...inventorySections.flatMap(([section, command]) => [
+    `echo '${marker} ${section}'`,
+    command,
+  ]),
 ].join("\n");
 
 const basePriorities = new Set(["required", "important", "standard"]);

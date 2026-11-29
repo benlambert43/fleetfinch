@@ -17,13 +17,14 @@ import {
 
 import {
   type DeviceApp,
+  deviceAppsTaskId,
   type DeviceInventory,
   type DevicePackage,
   type DeviceService,
-  deviceTaskStepLabels,
   formatKb,
 } from "@/deviceApps.ts";
 import type { Device } from "@/devices.ts";
+import { useRunningStep } from "@/renderer/activity.ts";
 import {
   installOnDevice,
   loadDeviceApps,
@@ -464,8 +465,8 @@ function Listing({
 export function DeviceApps({ device }: { device: Device }) {
   const { address } = device;
   const name = device.name ?? address;
-  const { inventory, loading, problem, busy, progress, notice } =
-    useDeviceApps(address);
+  const { inventory, loading, problem, busy, notice } = useDeviceApps(address);
+  const step = useRunningStep(deviceAppsTaskId(address));
   const [view, setView] = useState<View>("installed");
   const [filter, setFilter] = useState("");
   const [showHidden, setShowHidden] = useState(false);
@@ -483,7 +484,7 @@ export function DeviceApps({ device }: { device: Device }) {
             type="button"
             disabled={loading}
             onClick={() => {
-              loadDeviceApps(address);
+              loadDeviceApps(address, true);
             }}
             className={secondaryButton}
           >
@@ -507,13 +508,15 @@ export function DeviceApps({ device }: { device: Device }) {
           </button>
         </div>
       </div>
-      {busy && progress !== null && (
+      {busy && step !== null && (
         <div role="status" className="flex flex-col gap-1">
-          <p className="text-footnote wrap-break-word">{progress.message}</p>
+          <p className="text-footnote wrap-break-word">
+            {step.detail ?? step.label}
+          </p>
           <progress
             max={1}
-            value={progress.fraction ?? undefined}
-            aria-label={`${deviceTaskStepLabels[progress.step]} progress`}
+            value={step.fraction ?? undefined}
+            aria-label={`${step.label} progress`}
             className="h-1.5 w-full accent-primary"
           />
         </div>
@@ -653,7 +656,7 @@ export function DeviceApps({ device }: { device: Device }) {
         <button
           type="button"
           onClick={() => {
-            loadDeviceApps(address);
+            loadDeviceApps(address, true);
           }}
           className={`self-start ${primaryButton}`}
         >

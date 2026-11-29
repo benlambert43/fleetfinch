@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import type { TaskEvent, TaskLogKind, TaskTarget } from "@/tasks.ts";
+
 export type TaskState = "running" | "waiting" | "done" | "failed";
 
 export const taskStateLabels: Record<TaskState, string> = {
@@ -11,7 +13,7 @@ export const taskStateLabels: Record<TaskState, string> = {
 
 export type StepState = "pending" | "running" | "waiting" | "done" | "failed";
 
-export type LogKind = "message" | "command" | "output" | "error";
+export type LogKind = TaskLogKind;
 
 export interface TaskStep {
   id: string;
@@ -35,7 +37,7 @@ export interface Task {
   log: LogEntry[];
 }
 
-export type CommandTarget = "computer" | "device";
+export type CommandTarget = TaskTarget;
 
 export interface CommandRecord {
   id: number;
@@ -128,6 +130,16 @@ export function useCommandHistory(): readonly CommandRecord[] {
   return useSyncExternalStore(subscribe, getHistory);
 }
 
+export function useRunningStep(id: string): TaskStep | null {
+  return useSyncExternalStore(
+    subscribe,
+    () =>
+      activity.tasks
+        .find((task) => task.id === id)
+        ?.steps.find((step) => step.state === "running") ?? null,
+  );
+}
+
 export function setActivityOpen(open: boolean): void {
   update((current) => (current.open === open ? current : { ...current, open }));
 }
@@ -193,3 +205,63 @@ export function recordCommand(text: string, target: CommandTarget): void {
     history: [record, ...current.history].slice(0, historyLimit),
   }));
 }
+
+function finishTask(id: string, problem: string | null): void {
+  updateTask(id, (task) => {
+    if (task.state !== "running") {
+      return task;
+    }
+    if (problem === null) {
+      return { ...task, state: "done", steps: task.steps.map(finishedStep) };
+    }
+    const current =
+      task.steps.find((step) => step.state === "running") ?? task.steps[0];
+    return {
+      ...task,
+      state: "failed",
+      steps:
+        current === undefined
+          ? task.steps
+          : settleSteps(task.steps, current.id, {
+              state: "failed",
+              detail: problem,
+              fraction: null,
+            }),
+    };
+  });
+}
+
+function showTaskEvent(event: TaskEvent): void {
+  const { task: id } = event;
+  switch (event.type) {
+    case "started":
+      startTask({ id, title: event.title, steps: event.steps });
+      return;
+    case "progress": {
+      const { step, message, fraction } = event;
+      updateTask(id, (task) =>
+        task.state === "running"
+          ? {
+              ...task,
+              steps: settleSteps(task.steps, step, {
+                state: "running",
+                detail: message,
+                fraction,
+              }),
+            }
+          : task,
+      );
+      return;
+    }
+    case "log":
+      appendTaskLog(id, [{ kind: event.kind, text: event.text }]);
+      if (event.kind === "command") {
+        recordCommand(event.text, event.target);
+      }
+      return;
+    case "finished":
+      finishTask(id, event.state === "failed" ? event.message : null);
+  }
+}
+
+window.bridge.onTask(showTaskEvent);

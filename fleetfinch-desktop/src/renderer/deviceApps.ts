@@ -4,19 +4,8 @@ import {
   type DeviceInventory,
   type DevicePackageInstall,
   type DevicePackageRemoval,
-  type DeviceTaskEvent,
-  type DeviceTaskStep,
-  deviceTaskStepLabels,
   installSummary,
 } from "@/deviceApps.ts";
-import {
-  appendTaskLog,
-  finishedStep,
-  recordCommand,
-  settleSteps,
-  startTask,
-  updateTask,
-} from "@/renderer/activity.ts";
 
 export interface DeviceNotice {
   tone: "status" | "alert";
@@ -24,18 +13,11 @@ export interface DeviceNotice {
   output: string;
 }
 
-export interface DeviceProgress {
-  step: DeviceTaskStep;
-  message: string;
-  fraction: number | null;
-}
-
 export interface DeviceAppsState {
   inventory: DeviceInventory | null;
   loading: boolean;
   problem: string | null;
   busy: boolean;
-  progress: DeviceProgress | null;
   notice: DeviceNotice | null;
 }
 
@@ -44,7 +26,6 @@ const idle: DeviceAppsState = {
   loading: false,
   problem: null,
   busy: false,
-  progress: null,
   notice: null,
 };
 
@@ -70,80 +51,8 @@ function change(address: string, next: Partial<DeviceAppsState>): void {
   }
 }
 
-function taskId(address: string): string {
-  return `device-apps-${address}`;
-}
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function showEvent(event: DeviceTaskEvent): void {
-  const id = taskId(event.address);
-  switch (event.type) {
-    case "started":
-      startTask({
-        id,
-        title: event.title,
-        steps: event.steps.map((step) => ({
-          id: step,
-          label: deviceTaskStepLabels[step],
-        })),
-      });
-      change(event.address, { progress: null });
-      return;
-    case "progress": {
-      const { step, message, fraction } = event;
-      updateTask(id, (task) =>
-        task.state === "running"
-          ? {
-              ...task,
-              steps: settleSteps(task.steps, step, {
-                state: "running",
-                detail: message,
-                fraction,
-              }),
-            }
-          : task,
-      );
-      change(event.address, { progress: { step, message, fraction } });
-      return;
-    }
-    case "log":
-      appendTaskLog(id, [{ kind: event.kind, text: event.text }]);
-      if (event.kind === "command") {
-        recordCommand(event.text, event.target);
-      }
-      return;
-    case "finished":
-      finishTask(id, event.state === "failed" ? event.message : null);
-      change(event.address, { progress: null });
-  }
-}
-
-function finishTask(id: string, problem: string | null): void {
-  updateTask(id, (task) => {
-    if (task.state !== "running") {
-      return task;
-    }
-    if (problem === null) {
-      return { ...task, state: "done", steps: task.steps.map(finishedStep) };
-    }
-    const current =
-      task.steps.find((step) => step.state === "running") ?? task.steps[0];
-    return {
-      ...task,
-      state: "failed",
-      steps:
-        current === undefined
-          ? task.steps
-          : settleSteps(task.steps, current.id, {
-              state: "failed",
-              detail: problem,
-              fraction: null,
-            }),
-    };
-  });
 }
 
 function sentence(...parts: (string | null)[]): string {
@@ -175,13 +84,11 @@ function removalNotice(result: DevicePackageRemoval): DeviceNotice {
     : { tone: "alert", text: result.message, output: result.output };
 }
 
-window.bridge.onDeviceTask(showEvent);
-
 export function useDeviceApps(address: string): DeviceAppsState {
   return useSyncExternalStore(subscribe, () => stateOf(address));
 }
 
-export function loadDeviceApps(address: string): void {
+export function loadDeviceApps(address: string, shown = false): void {
   if (stateOf(address).loading) {
     queued.add(address);
     return;
@@ -193,7 +100,10 @@ export function loadDeviceApps(address: string): void {
       loadDeviceApps(address);
     }
   };
-  window.bridge.getDeviceApps(address).then(
+  (shown
+    ? window.bridge.refreshDeviceApps(address)
+    : window.bridge.getDeviceApps(address)
+  ).then(
     (result) => {
       settle(
         result.state === "listed"
@@ -221,7 +131,7 @@ export async function installOnDevice(
   if (stateOf(address).busy) {
     return;
   }
-  change(address, { busy: true, progress: null, notice: null });
+  change(address, { busy: true, notice: null });
   const result = await window.bridge
     .installDevicePackage(address, expected)
     .catch((error: unknown): DevicePackageInstall => ({
@@ -242,7 +152,7 @@ export async function removeFromDevice(
   if (stateOf(address).busy) {
     return;
   }
-  change(address, { busy: true, progress: null, notice: null });
+  change(address, { busy: true, notice: null });
   const result = await window.bridge
     .removeDevicePackage(address, id)
     .catch((error: unknown): DevicePackageRemoval => ({

@@ -13,10 +13,9 @@ import {
   readBuildTools,
   setUpBuildTools,
 } from "@/main/buildTools/setup.ts";
-import { deviceTaskChannel, packageIdPattern } from "@/deviceApps.ts";
+import { packageIdPattern } from "@/deviceApps.ts";
 import { exportBackup, restoreBackup } from "@/main/backup.ts";
 import {
-  type DeviceTaskSender,
   installDevicePackage,
   readDeviceApps,
   removeDevicePackage,
@@ -87,14 +86,6 @@ function listenerFor(window: BrowserWindow): BuildToolsListener {
   };
 }
 
-function deviceTaskSender(window: BrowserWindow): DeviceTaskSender {
-  return (event) => {
-    if (!window.isDestroyed()) {
-      window.webContents.send(deviceTaskChannel, event);
-    }
-  };
-}
-
 export const handlers: Handlers = {
   getAppVersion: () => Promise.resolve(app.getVersion()),
   getTheme: () => Promise.resolve(getThemePreference()),
@@ -159,7 +150,14 @@ export const handlers: Handlers = {
     if (!parsed.success) {
       return Promise.reject(new Error("Refused an unknown device address"));
     }
-    return readDeviceApps(parsed.data);
+    return readDeviceApps(parsed.data, false);
+  },
+  refreshDeviceApps: (_window, address) => {
+    const parsed = addressSchema.safeParse(address);
+    if (!parsed.success) {
+      return Promise.reject(new Error("Refused an unknown device address"));
+    }
+    return readDeviceApps(parsed.data, true);
   },
   installDevicePackage: (window, address, expected) => {
     const parsed = packageInstallSchema.safeParse({ address, expected });
@@ -170,20 +168,15 @@ export const handlers: Handlers = {
       window,
       parsed.data.address,
       parsed.data.expected,
-      deviceTaskSender(window),
     ).finally(() => {
       retryDeviceLogTail(parsed.data.address);
     });
   },
-  removeDevicePackage: (window, address, id) => {
+  removeDevicePackage: (_window, address, id) => {
     const parsed = packageRemovalSchema.safeParse({ address, id });
     if (!parsed.success) {
       return Promise.reject(new Error("Refused an unknown package removal"));
     }
-    return removeDevicePackage(
-      parsed.data.address,
-      parsed.data.id,
-      deviceTaskSender(window),
-    );
+    return removeDevicePackage(parsed.data.address, parsed.data.id);
   },
 };

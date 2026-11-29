@@ -27,6 +27,7 @@ import {
   sshFailedCode,
   withPriority,
 } from "@/main/ssh.ts";
+import { type ActivityTask, openTask } from "@/main/tasks.ts";
 
 const copyTimeoutMs = 30 * 60_000;
 const missingCode = 127;
@@ -36,6 +37,12 @@ const unsafeName = /[^\w.-]+/gu;
 const fileFilters = [
   { name: "Finch Logs Dump", extensions: ["gz", "tgz", "tar"] },
 ];
+const taskId = "log-import";
+const copyStep = {
+  id: "copy",
+  label: "Copy the logs from the device",
+} as const;
+const readStep = { id: "read", label: "Read the dump" } as const;
 
 let importing = false;
 
@@ -121,9 +128,9 @@ function show(dump: LogDump, from: string, file: string): LogDumpImport {
 async function readAndShow(
   file: string,
   from: string | null,
-  task: LogWriter,
+  task: ActivityTask<typeof readStep.id>,
 ): Promise<LogDumpImport> {
-  task.log({ kind: "step", text: "Reading the dump" });
+  task.step("read", `Reading ${path.basename(file)}`);
   const dump = await readLogDump(file, logLineLimit);
   const result = show(dump, from ?? dump.details.Device ?? "A log dump", file);
   if (result.state === "imported") {
@@ -154,9 +161,13 @@ async function copyFromDevice(
   if (canceled || filePath === "") {
     return { state: "canceled" };
   }
-  const task = openLogGroup("computer", `Import logs from ${name}`, filePath);
+  const task = openTask(
+    taskId,
+    `Import logs from ${name}`,
+    [copyStep, readStep],
+    filePath,
+  );
   const fail = (message: string): LogDumpImport => {
-    task.log({ kind: "error", text: message });
     task.finish("failed", message);
     return { state: "failed", message };
   };
@@ -164,16 +175,14 @@ async function copyFromDevice(
     await rm(filePath, { force: true });
     return fail(message);
   };
-  task.log({ kind: "step", text: "Copying the logs from the device" });
+  task.step("copy", `Copying the logs from ${name}`);
   const copied = await withPriority(() =>
     awake(device.address, () =>
       saveAsRoot(
         device.address,
         dumpCommand,
         filePath,
-        (line) => {
-          task.log(line);
-        },
+        task.device(dumpCommand),
         copyTimeoutMs,
       ),
     ),
@@ -223,7 +232,7 @@ async function openFile(window: BrowserWindow): Promise<LogDumpImport> {
   if (canceled || file === undefined) {
     return { state: "canceled" };
   }
-  const task = openLogGroup("computer", "Import a log dump", file);
+  const task = openTask(taskId, "Import a log dump", [readStep], file);
   try {
     const result = await readAndShow(file, null, task);
     task.finish("done", "Imported");
@@ -231,7 +240,6 @@ async function openFile(window: BrowserWindow): Promise<LogDumpImport> {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : describeError(error);
-    task.log({ kind: "error", text: message });
     task.finish("failed", message);
     return { state: "failed", message };
   }

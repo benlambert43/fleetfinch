@@ -6,16 +6,16 @@ import { pipeline, Transform } from "node:stream";
 import { type BrowserWindow, dialog } from "electron";
 
 import {
+  deviceAppsTaskId,
   type DeviceInventoryResult,
   type DevicePackageInstall,
   type DevicePackageRemoval,
-  type DeviceTaskEvent,
   type DeviceTaskStep,
-  type DeviceTaskTarget,
   deviceTaskStepLabels,
   formatKb,
   installSteps,
   installSummary,
+  listSteps,
   removeSteps,
   systemVolume,
 } from "@/deviceApps.ts";
@@ -34,6 +34,7 @@ import {
   devicePath,
   installedFormat,
   inventoryCommand,
+  inventoryCommands,
   marker,
   packageFormat,
   parseInstalled,
@@ -57,13 +58,13 @@ import {
   sendAsRoot,
   withPriority,
 } from "@/main/ssh.ts";
+import { type ActivityTask, openTask } from "@/main/tasks.ts";
 
 const listTimeoutMs = 90_000;
 const checkTimeoutMs = 3 * 60_000;
 const copyTimeoutMs = 20 * 60_000;
 const changeTimeoutMs = 30 * 60_000;
 const reserveKb = 8 * 1024;
-const fractionStep = 0.01;
 const refreshTool = "uicache";
 const removalScripts = ["prerm", "postrm"];
 const missingCode = "127";
@@ -89,8 +90,6 @@ const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 const active = new Set<string>();
 let lastFolder: string | null = null;
 
-export type DeviceTaskSender = (event: DeviceTaskEvent) => void;
-
 type Installed = Extract<DevicePackageInstall, { state: "installed" }>;
 type Removed = Extract<DevicePackageRemoval, { state: "removed" }>;
 type Refresh = "run" | "same" | "package" | "none";
@@ -101,16 +100,7 @@ interface Failure {
   output: string;
 }
 
-interface Task {
-  step: (
-    step: DeviceTaskStep,
-    message: string,
-    fraction?: number | null,
-  ) => void;
-  computer: Log;
-  device: (command: string, onMarker?: (text: string) => void) => Log;
-  finish: (state: "done" | "failed", outcome: string) => void;
-}
+type Task = ActivityTask<DeviceTaskStep>;
 
 const skippedRefresh: Record<Exclude<Refresh, "run">, string> = {
   same: "The app's Home screen entry has not changed",
@@ -178,6 +168,10 @@ function sentence(...parts: (string | null)[]): string {
   return parts.filter((part) => part !== null).join(" ");
 }
 
+function count(amount: number, noun: string): string {
+  return `${String(amount)} ${noun}${amount === 1 ? "" : "s"}`;
+}
+
 function refreshWarning(code: string | undefined): string | null {
   if (code === "0") {
     return null;
@@ -210,72 +204,8 @@ function changeCommand(change: string, after: string[]): string {
   ].join("\n");
 }
 
-function openTask(
-  device: Device,
-  title: string,
-  steps: readonly DeviceTaskStep[],
-  send: DeviceTaskSender,
-): Task {
-  const { address } = device;
-  const group = openLogGroup("computer", title);
-  let current: DeviceTaskStep | null = null;
-  let lastMessage: string | null = null;
-  let lastFraction: number | null = null;
-  const emit = (
-    { kind, text }: LogEntry,
-    target: DeviceTaskTarget = "computer",
-  ) => {
-    if (kind !== "step" && kind !== "warning") {
-      send({ address, type: "log", kind, text, target });
-    }
-  };
-  send({ address, type: "started", title, steps: [...steps] });
-  return {
-    step: (step, message, fraction = null) => {
-      if (step !== current) {
-        current = step;
-        group.log({ kind: "step", text: deviceTaskStepLabels[step] });
-      }
-      const fresh = message !== lastMessage;
-      if (fresh) {
-        lastMessage = message;
-        group.log({ kind: "message", text: message });
-        emit({ kind: "message", text: message });
-      }
-      if (
-        fresh ||
-        fraction === null ||
-        lastFraction === null ||
-        fraction === 1 ||
-        fraction - lastFraction >= fractionStep
-      ) {
-        lastFraction = fraction;
-        send({ address, type: "progress", step, message, fraction });
-      }
-    },
-    computer: (line) => {
-      group.log(line);
-      emit(line);
-    },
-    device: (command, onMarker) => (line) => {
-      if (line.kind === "output" && line.text.startsWith(`${marker} `)) {
-        onMarker?.(line.text.slice(marker.length + 1));
-        return;
-      }
-      group.log(line);
-      emit(
-        line.kind === "command" ? { ...line, text: command } : line,
-        "device",
-      );
-    },
-    finish: (state, outcome) => {
-      const kind = state === "failed" ? "error" : "message";
-      group.log({ kind, text: outcome });
-      emit({ kind, text: outcome });
-      group.finish(state, outcome);
-      send({ address, type: "finished", state, message: outcome });
-    },
-  };
+function taskSteps(steps: readonly DeviceTaskStep[]) {
+  return steps.map((id) => ({ id, label: deviceTaskStepLabels[id] }));
 }
 
 function taskFailure(task: Task, error: unknown): Failure {
@@ -291,8 +221,28 @@ function taskFailure(task: Task, error: unknown): Failure {
   };
 }
 
+async function listApps(
+  address: string,
+  log: Log,
+): Promise<DeviceInventoryResult> {
+  const result = await awake(address, () =>
+    readAsRoot(address, inventoryCommand, log, listTimeoutMs),
+  );
+  const inventory = parseInventory(result.data, Date.now());
+  return inventory === null
+    ? {
+        state: "failed",
+        message: sshProblem(address, {
+          code: result.code,
+          output: result.errors,
+        }),
+      }
+    : { state: "listed", inventory };
+}
+
 export async function readDeviceApps(
   address: string,
+  shown: boolean,
 ): Promise<DeviceInventoryResult> {
   const device = await savedDevice(address);
   if (device === null) {
@@ -301,35 +251,44 @@ export async function readDeviceApps(
   if (!(await hasSsh())) {
     return { state: "failed", message: noSsh };
   }
-  const lines: LogEntry[] = [];
-  const result = await awake(address, () =>
-    readAsRoot(
-      address,
-      inventoryCommand,
-      (line) => {
-        lines.push(line);
-      },
-      listTimeoutMs,
-    ),
-  );
-  const inventory = parseInventory(result.data, Date.now());
-  if (inventory !== null) {
-    return { state: "listed", inventory };
+  const target = displayName(device);
+  const title = `Read the apps on ${target}`;
+  if (!shown) {
+    const lines: LogEntry[] = [];
+    const result = await listApps(address, (line) => {
+      lines.push(line);
+    });
+    if (result.state === "failed") {
+      const group = openLogGroup("computer", title);
+      for (const line of lines) {
+        group.log(line);
+      }
+      group.log({ kind: "error", text: result.message });
+      group.finish("failed", result.message);
+    }
+    return result;
   }
-  const message = sshProblem(address, {
-    code: result.code,
-    output: result.errors,
-  });
-  const group = openLogGroup(
-    "computer",
-    `Read the apps on ${displayName(device)}`,
+  const task = openTask(
+    `${deviceAppsTaskId(address)}-list`,
+    title,
+    taskSteps(listSteps),
   );
-  for (const line of lines) {
-    group.log(line);
+  task.step("list", `Reading the apps and packages on ${target}`);
+  try {
+    const result = await listApps(address, task.device(inventoryCommands));
+    if (result.state === "listed") {
+      const { apps, packages } = result.inventory;
+      task.finish(
+        "done",
+        `Found ${count(apps.length, "app")} and ${count(packages.length, "package")}`,
+      );
+    } else {
+      task.finish("failed", result.message);
+    }
+    return result;
+  } catch (error) {
+    return { state: "failed", message: taskFailure(task, error).message };
   }
-  group.log({ kind: "error", text: message });
-  group.finish("failed", message);
-  return { state: "failed", message };
 }
 
 async function discard(address: string, remote: string): Promise<void> {
@@ -488,7 +447,7 @@ async function install(
   const { address } = device;
   const base = path.basename(file);
   task.step("read", `Reading ${base}`);
-  const deb = await readDebFile(file, task.computer);
+  const deb = await readDebFile(file, task.log);
   if (expected !== null && deb.id !== expected) {
     throw new StepError(`${base} holds ${deb.id}, not ${expected}.`);
   }
@@ -665,7 +624,6 @@ export async function installDevicePackage(
   window: BrowserWindow,
   address: string,
   expected: string | null,
-  send: DeviceTaskSender,
 ): Promise<DevicePackageInstall> {
   const device = await savedDevice(address);
   if (device === null) {
@@ -694,10 +652,9 @@ export async function installDevicePackage(
   }
   active.add(address);
   const task = openTask(
-    device,
+    deviceAppsTaskId(address),
     `Install ${path.basename(file)} on ${displayName(device)}`,
-    installSteps,
-    send,
+    taskSteps(installSteps),
   );
   try {
     const result = await withPriority(() =>
@@ -715,7 +672,6 @@ export async function installDevicePackage(
 export async function removeDevicePackage(
   address: string,
   id: string,
-  send: DeviceTaskSender,
 ): Promise<DevicePackageRemoval> {
   const device = await savedDevice(address);
   if (device === null) {
@@ -729,10 +685,9 @@ export async function removeDevicePackage(
   }
   active.add(address);
   const task = openTask(
-    device,
+    deviceAppsTaskId(address),
     `Remove ${id} from ${displayName(device)}`,
-    removeSteps,
-    send,
+    taskSteps(removeSteps),
   );
   try {
     const result = await withPriority(() =>

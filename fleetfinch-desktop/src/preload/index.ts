@@ -11,8 +11,8 @@ import {
   type BuildToolsProgress,
   buildToolsProgressChannel,
 } from "@/buildTools.ts";
-import { deviceTaskChannel, type DeviceTaskEvent } from "@/deviceApps.ts";
 import { logsChannel, type LogsUpdate } from "@/logs.ts";
+import { taskChannel, type TaskEvent } from "@/tasks.ts";
 
 function invoke<Method extends keyof BridgeMethods>(method: Method) {
   return ((...args: Parameters<BridgeMethods[Method]>) =>
@@ -38,6 +38,7 @@ const bridge: Bridge = {
   setDeviceLogTail: invoke("setDeviceLogTail"),
   importLogDump: invoke("importLogDump"),
   getDeviceApps: invoke("getDeviceApps"),
+  refreshDeviceApps: invoke("refreshDeviceApps"),
   installDevicePackage: invoke("installDevicePackage"),
   removeDevicePackage: invoke("removeDevicePackage"),
   onWindowMaximizedChange: (listener) => {
@@ -79,13 +80,13 @@ const bridge: Bridge = {
       ipcRenderer.off(logsChannel, forward);
     };
   },
-  onDeviceTask: (listener) => {
-    const forward = (_event: IpcRendererEvent, event: DeviceTaskEvent) => {
+  onTask: (listener) => {
+    const forward = (_event: IpcRendererEvent, event: TaskEvent) => {
       listener(event);
     };
-    ipcRenderer.on(deviceTaskChannel, forward);
+    ipcRenderer.on(taskChannel, forward);
     return () => {
-      ipcRenderer.off(deviceTaskChannel, forward);
+      ipcRenderer.off(taskChannel, forward);
     };
   },
 };

@@ -19,7 +19,6 @@ import {
   type ProcessResult,
   StepError,
 } from "@/main/buildTools/process.ts";
-import { describeError, type LogWriter, openLogGroup } from "@/main/logs.ts";
 import {
   forgetHostKey,
   hasSsh,
@@ -31,6 +30,7 @@ import {
   sshFailedCode,
   withPriority,
 } from "@/main/ssh.ts";
+import { type ActivityTask, openTask } from "@/main/tasks.ts";
 
 const authorizedKeys = ".ssh/authorized_keys";
 const savedMarker = "key=saved";
@@ -49,6 +49,15 @@ const unreachable =
   /timed out|No route to host|Network is unreachable|Host is down|Could not resolve/i;
 
 const addressSchema = z.union([z.ipv4(), z.ipv6()]);
+
+const addSteps = [
+  { id: "password", label: "Sign in with the root password" },
+  { id: "key", label: "Sign in with this computer's key" },
+] as const;
+
+const removeSteps = [
+  { id: "revoke", label: "Remove this computer's keys from the device" },
+] as const;
 
 export const devicesSchema = z.array(
   z.strictObject({
@@ -167,17 +176,17 @@ export function connectionFailure(
 async function connect(
   address: string,
   password: string,
-  group: LogWriter,
+  task: ActivityTask<(typeof addSteps)[number]["id"]>,
 ): Promise<DeviceConnection> {
-  const key = await publicKey(group.log);
-
-  group.log({ kind: "step", text: "Sign in with the root password" });
+  task.step("password", `Signing in to ${address} with the root password`);
+  const key = await publicKey(task.log);
   await forgetHostKey(address);
+  const install = installKeyCommand(key);
   const signIn = await runWithPassword(
     address,
     password,
-    installKeyCommand(key),
-    group.log,
+    install,
+    task.device(install),
   );
   if (!savedLine.test(signIn.output)) {
     return sshFailed(signIn)
@@ -185,8 +194,8 @@ async function connect(
       : failed(null, "Signed in, but could not save this computer's key.");
   }
 
-  group.log({ kind: "step", text: "Sign in with this computer's key" });
-  const test = await runAsRoot(address, testCommand, group.log);
+  task.step("key", `Signing in to ${address} with this computer's key`);
+  const test = await runAsRoot(address, testCommand, task.device(testCommand));
   if (!nameLine.test(test.output)) {
     if (!sshFailed(test)) {
       return failed(null, "Signed in, but the test command did not run.");
@@ -217,26 +226,24 @@ export async function addDevice({
   if (!(await hasSsh())) {
     return failed(null, noSsh);
   }
-  const group = openLogGroup("computer", `Add device ${parsed.data}`);
+  const task = openTask(
+    `add-device-${parsed.data}`,
+    `Add device ${parsed.data}`,
+    addSteps,
+  );
   try {
     const result = await withPriority(() =>
-      connect(parsed.data, password, group),
+      connect(parsed.data, password, task),
     );
     if (result.state === "connected") {
-      group.log({
-        kind: "message",
-        text: `Added ${deviceSummary(result.device)}`,
-      });
-      group.finish("done", "Added");
+      task.finish("done", `Added ${deviceSummary(result.device)}`);
     } else {
-      group.log({ kind: "error", text: result.message });
-      group.finish("failed", result.message);
+      task.finish("failed", result.message);
     }
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    group.log({ kind: "error", text: describeError(error) });
-    group.finish("failed", message);
+    task.finish("failed", message);
     if (error instanceof StepError) {
       return failed(null, message);
     }
@@ -264,31 +271,27 @@ async function revokeKeys(address: string): Promise<string | null> {
   if (!(await hasSsh())) {
     return noSsh;
   }
-  const group = openLogGroup("computer", `Remove device ${address}`);
-  group.log({
-    kind: "step",
-    text: "Remove this computer's keys from the device",
-  });
+  const task = openTask(
+    `remove-device-${address}`,
+    `Remove device ${address}`,
+    removeSteps,
+  );
+  task.step("revoke", `Taking this computer's keys off ${address}`);
+  const command = revokeKeysCommand(keys.map(({ publicKey }) => publicKey));
   try {
     const result = await withPriority(() =>
-      runAsRoot(
-        address,
-        revokeKeysCommand(keys.map(({ publicKey }) => publicKey)),
-        group.log,
-      ),
+      runAsRoot(address, command, task.device(command)),
     );
     const problem = revokeProblem(address, result);
     if (problem === null) {
-      group.finish("done", "Removed");
+      task.finish("done", `Took this computer's keys off ${address}`);
     } else {
-      group.log({ kind: "error", text: problem });
-      group.finish("failed", problem);
+      task.finish("failed", problem);
     }
     return problem;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    group.log({ kind: "error", text: describeError(error) });
-    group.finish("failed", message);
+    task.finish("failed", message);
     return message;
   }
 }

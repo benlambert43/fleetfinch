@@ -1,5 +1,3 @@
-export const deviceTaskChannel = "deviceTask";
-
 export const packageIdPattern = /^[A-Za-z\d][A-Za-z\d+._-]+$/;
 
 export type DeviceAppSource = "package" | "user" | "system";
@@ -65,8 +63,12 @@ export const installSteps = [
 
 export const removeSteps = ["remove", "refresh"] as const;
 
+export const listSteps = ["list"] as const;
+
 export type DeviceTaskStep =
-  (typeof installSteps)[number] | (typeof removeSteps)[number];
+  | (typeof installSteps)[number]
+  | (typeof removeSteps)[number]
+  | (typeof listSteps)[number];
 
 export const deviceTaskStepLabels: Record<DeviceTaskStep, string> = {
   read: "Read the package",
@@ -75,37 +77,12 @@ export const deviceTaskStepLabels: Record<DeviceTaskStep, string> = {
   install: "Install it",
   remove: "Remove the package",
   refresh: "Refresh the Home screen",
+  list: "Read the apps and packages",
 };
 
-export type DeviceTaskTarget = "computer" | "device";
-
-export type DeviceTaskEvent =
-  | {
-      address: string;
-      type: "started";
-      title: string;
-      steps: DeviceTaskStep[];
-    }
-  | {
-      address: string;
-      type: "progress";
-      step: DeviceTaskStep;
-      message: string;
-      fraction: number | null;
-    }
-  | {
-      address: string;
-      type: "log";
-      kind: "message" | "command" | "output" | "error";
-      text: string;
-      target: DeviceTaskTarget;
-    }
-  | {
-      address: string;
-      type: "finished";
-      state: "done" | "failed";
-      message: string;
-    };
+export function deviceAppsTaskId(address: string): string {
+  return `device-apps-${address}`;
+}
 
 export type DevicePackageInstall =
   | {
