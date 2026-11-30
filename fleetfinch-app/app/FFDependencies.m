@@ -5,6 +5,8 @@
 static NSString *const FFListName = @"Dependencies";
 static NSString *const FFListKind = @"plist";
 static NSString *const FFStatusPath = @"/private/var/lib/dpkg/status";
+static NSString *const FFSystemPath = @"/System/Library/CoreServices/SystemVersion.plist";
+static NSString *const FFBuildKey = @"ProductBuildVersion";
 static NSString *const FFNamePrefix = @"Package:";
 static NSString *const FFVersionPrefix = @"Version:";
 static NSString *const FFStatePrefix = @"Status:";
@@ -47,6 +49,46 @@ static NSSet<NSString *> *FFReach(NSArray<NSString *> *from,
   return reached;
 }
 
+static void FFReadSystem(FFDependencyList *list, NSDictionary *read,
+                         NSArray<FFLiftedComponent *> *components) {
+  NSMutableDictionary<NSString *, NSString *> *titles = [NSMutableDictionary new];
+  for (FFLiftedComponent *component in components) {
+    titles[component.identifier] = component.title;
+  }
+  NSArray<NSString *> * (^named)(id) = ^(id listed) {
+    NSMutableArray<NSString *> *names = [NSMutableArray new];
+    for (NSString *name in FFTexts(listed)) {
+      [names addObject:titles[name] ?: name];
+    }
+    return names;
+  };
+  NSMutableArray<FFDependency *> *items = [NSMutableArray new];
+  NSArray *listed = [read isKindOfClass:[NSDictionary class]] ? read[@"items"] : nil;
+  for (NSDictionary *each in [listed isKindOfClass:[NSArray class]] ? listed : @[]) {
+    NSString *identifier = [each isKindOfClass:[NSDictionary class]] ? FFText(each[@"id"]) : nil;
+    if (identifier == nil) {
+      continue;
+    }
+    FFDependency *item = [FFDependency new];
+    item.identifier = identifier;
+    item.current = FFText(each[@"current"]);
+    item.successor = FFText(each[@"successor"]);
+    item.recorded = FFText(each[@"recorded"]);
+    item.plist = FFText(each[@"plist"]);
+    item.key = FFText(each[@"key"]);
+    item.file = FFText(each[@"file"]);
+    item.needs = @[];
+    item.parts = named(each[@"users"]);
+    [items addObject:item];
+  }
+  list.system = items;
+  if ([read isKindOfClass:[NSDictionary class]]) {
+    list.apps = named(read[@"apps"]);
+    list.model = FFText(read[@"model"]);
+    list.build = FFText(read[@"build"]);
+  }
+}
+
 FFDependencyList *FFReadDependencies(NSArray<FFLiftedComponent *> *components) {
   NSString *file = [[NSBundle mainBundle] pathForResource:FFListName ofType:FFListKind];
   NSDictionary *read = file != nil ? [NSDictionary dictionaryWithContentsOfFile:file] : nil;
@@ -81,12 +123,49 @@ FFDependencyList *FFReadDependencies(NSArray<FFLiftedComponent *> *components) {
   FFDependencyList *list = [FFDependencyList new];
   list.packages = packages;
   list.checked = FFText(read[@"checked"]);
+  FFReadSystem(list, read[@"system"], components);
   return list;
 }
 
 static NSString *FFValue(NSString *line, NSString *prefix) {
   return [[line substringFromIndex:prefix.length]
     stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+}
+
+static NSString *FFKeyOfFile(NSString *file, NSString *key) {
+  NSDictionary *read = [NSDictionary dictionaryWithContentsOfFile:file];
+  id value = [read isKindOfClass:[NSDictionary class]] ? read[key] : nil;
+  return [value isKindOfClass:[NSNumber class]] ? [value stringValue] : FFText(value);
+}
+
+static NSString *FFFirstLine(NSString *file) {
+  NSString *text = [NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:NULL];
+  NSString *line = [text componentsSeparatedByString:@"\n"].firstObject;
+  return FFText([line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]);
+}
+
+NSString *FFSystemBuild(void) {
+  return FFKeyOfFile(FFSystemPath, FFBuildKey);
+}
+
+NSDictionary<NSString *, NSString *> *FFSystemVersions(
+  FFDependencyList *list, NSString *build, NSDictionary<NSString *, NSString *> *packages) {
+  NSMutableDictionary<NSString *, NSString *> *versions = [NSMutableDictionary new];
+  BOOL same = build != nil && [list.build isEqualToString:build];
+  for (FFDependency *item in list.system) {
+    NSString *version = packages[item.identifier];
+    if (item.plist != nil && item.key != nil) {
+      version = FFKeyOfFile(item.plist, item.key);
+    } else if (item.file != nil) {
+      version = FFFirstLine(item.file);
+    } else if (item.recorded != nil) {
+      version = same ? item.recorded : nil;
+    }
+    if (version != nil) {
+      versions[item.identifier] = version;
+    }
+  }
+  return versions;
 }
 
 NSDictionary<NSString *, NSString *> *FFInstalledVersions(void) {

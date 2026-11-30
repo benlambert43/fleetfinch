@@ -8,11 +8,11 @@ static const CGFloat FFRoomyWidth = 500;
 static const CGFloat FFEdge = 15;
 static const CGFloat FFLeastHeight = 44;
 static const CGFloat FFRoomyGap = 12;
-static const CGFloat FFTightGap = 5;
+static const CGFloat FFTightGap = 4;
 static const CGFloat FFRoomyPadding = 12;
 static const CGFloat FFTightPadding = 8;
 static const CGFloat FFRoomyTextSize = 15;
-static const CGFloat FFTightTextSize = 12;
+static const CGFloat FFTightTextSize = 11;
 static const CGFloat FFRoomyHeadingSize = 12;
 static const CGFloat FFTightHeadingSize = 10;
 
@@ -38,10 +38,11 @@ static UIFont *FFFont(FFRow *row, NSUInteger column, CGFloat width) {
   dispatch_once(&once, ^{
     const CGFloat heading[] = {FFTightHeadingSize, FFRoomyHeadingSize};
     const CGFloat text[] = {FFTightTextSize, FFRoomyTextSize};
+    const CGFloat marked[] = {UIFontWeightMedium, UIFontWeightSemibold};
     for (int roomy = 0; roomy < 2; roomy++) {
       fonts[roomy][0] = [UIFont systemFontOfSize:heading[roomy] weight:UIFontWeightSemibold];
       fonts[roomy][1] = [UIFont systemFontOfSize:text[roomy] weight:UIFontWeightRegular];
-      fonts[roomy][2] = [UIFont systemFontOfSize:text[roomy] weight:UIFontWeightSemibold];
+      fonts[roomy][2] = [UIFont systemFontOfSize:text[roomy] weight:marked[roomy]];
     }
   });
   int kind = row.heading ? 0 : ([row.marked containsIndex:column] ? 2 : 1);

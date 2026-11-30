@@ -184,6 +184,8 @@ static NSDictionary *FFLiftSummary(void) {
 @property(nonatomic) NSDictionary *lift;
 @property(nonatomic) FFDependencyList *dependencies;
 @property(nonatomic) NSDictionary<NSString *, NSString *> *versions;
+@property(nonatomic) NSDictionary<NSString *, NSString *> *systemVersions;
+@property(nonatomic) NSString *build;
 
 @end
 
@@ -292,6 +294,9 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   reading.lift = FFLiftSummary();
   reading.dependencies = FFDependencyStock(reading.components);
   reading.versions = FFVersionsHere(reading.lift[@"packages"]);
+  reading.build = FFSystemBuild();
+  reading.systemVersions =
+    FFSystemVersions(reading.dependencies, reading.build, reading.versions);
   return reading;
 }
 
@@ -409,6 +414,7 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   NSSet<NSString *> *_missing;
   NSDictionary *_packages;
   NSDictionary<NSString *, NSString *> *_versions;
+  NSDictionary<NSString *, NSString *> *_systemVersions;
   FFMeasuring *_job;
   NSString *_wantedList;
   NSString *_wantedGroup;
@@ -493,6 +499,10 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   return _versions[identifier];
 }
 
+- (NSString *)versionOfSystemItem:(NSString *)identifier {
+  return _systemVersions[identifier];
+}
+
 - (void)refresh {
   if (_checking) {
     _again = YES;
@@ -552,11 +562,14 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
     changed = changed || _groups == nil || !FFSame(_tested, reading.tested) ||
               !FFSame(_waiting, reading.waiting) || !FFSame(_missing, reading.missing) ||
               _lifted != lifted || !FFSame(_liftedAt, lift[@"at"]) ||
-              !FFSame(_packages, lift[@"packages"]) || !FFSame(_versions, reading.versions);
+              !FFSame(_packages, lift[@"packages"]) || !FFSame(_versions, reading.versions) ||
+              !FFSame(_systemVersions, reading.systemVersions);
     _groups = reading.groups;
     _components = reading.components;
     _dependencies = reading.dependencies;
     _versions = reading.versions;
+    _systemVersions = reading.systemVersions;
+    _build = reading.build;
     _tested = reading.tested;
     _waiting = reading.waiting;
     _missing = reading.missing;

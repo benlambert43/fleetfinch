@@ -258,5 +258,378 @@
 			<string>XZ Utils</string>
 		</dict>
 	</array>
+	<key>system</key>
+	<dict>
+		<key>model</key>
+		<string>iPad2,1</string>
+		<key>build</key>
+		<string>13G36</string>
+		<key>apps</key>
+		<array>
+			<string>untether</string>
+			<string>ssh</string>
+			<string>shell</string>
+			<string>packages</string>
+			<string>Fleet Finch</string>
+			<string>Finch Logs</string>
+			<string>Safari</string>
+			<string>Settings</string>
+			<string>iOS</string>
+		</array>
+		<key>items</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>iOS</string>
+				<key>plist</key>
+				<string>/System/Library/CoreServices/SystemVersion.plist</string>
+				<key>key</key>
+				<string>ProductVersion</string>
+				<key>current</key>
+				<string>9.3.5</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>packages</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>Safari</string>
+				<key>plist</key>
+				<string>/Applications/MobileSafari.app/Info.plist</string>
+				<key>key</key>
+				<string>CFBundleShortVersionString</string>
+				<key>current</key>
+				<string>27.2</string>
+				<key>users</key>
+				<array>
+					<string>Safari</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>WebKit</string>
+				<key>recorded</key>
+				<string>601.1.46</string>
+				<key>current</key>
+				<string>625.2.8</string>
+				<key>users</key>
+				<array>
+					<string>shell</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>Root certificates</string>
+				<key>plist</key>
+				<string>/System/Library/Security/Certificates.bundle/Info.plist</string>
+				<key>key</key>
+				<string>CFBundleShortVersionString</string>
+				<key>current</key>
+				<string>2025082000</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>Time zone data</string>
+				<key>file</key>
+				<string>/usr/share/zoneinfo/+VERSION</string>
+				<key>current</key>
+				<string>2026f</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>packages</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>zlib</string>
+				<key>recorded</key>
+				<string>1.2.5</string>
+				<key>current</key>
+				<string>1.4</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>packages</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>bzip2</string>
+				<key>recorded</key>
+				<string>1.0.6</string>
+				<key>current</key>
+				<string>1.0.8</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>packages</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>XZ Utils</string>
+				<key>recorded</key>
+				<string>5.0.5</string>
+				<key>current</key>
+				<string>5.8.4</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>libarchive</string>
+				<key>recorded</key>
+				<string>2.8.3</string>
+				<key>current</key>
+				<string>3.8.11</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>libiconv</string>
+				<key>recorded</key>
+				<string>1.11</string>
+				<key>current</key>
+				<string>1.19.1</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>packages</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>ncurses</string>
+				<key>recorded</key>
+				<string>5.7</string>
+				<key>current</key>
+				<string>6.6</string>
+				<key>users</key>
+				<array>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>packages</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>SQLite</string>
+				<key>recorded</key>
+				<string>3.8.10.2</string>
+				<key>current</key>
+				<string>3.54.1</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>libxml2</string>
+				<key>recorded</key>
+				<string>2.9.2</string>
+				<key>current</key>
+				<string>2.15.4</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>libxslt</string>
+				<key>recorded</key>
+				<string>1.1.28</string>
+				<key>current</key>
+				<string>1.1.45</string>
+				<key>users</key>
+				<array>
+					<string>shell</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>ICU</string>
+				<key>recorded</key>
+				<string>55.1</string>
+				<key>current</key>
+				<string>79.1</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>ssh</string>
+					<string>shell</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+					<string>Safari</string>
+					<string>Settings</string>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>libpcap</string>
+				<key>recorded</key>
+				<string>1.5.3</string>
+				<key>current</key>
+				<string>1.11.1</string>
+				<key>users</key>
+				<array>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>ppp</string>
+				<key>recorded</key>
+				<string>2.4.2</string>
+				<key>current</key>
+				<string>2.5.5</string>
+				<key>users</key>
+				<array>
+					<string>iOS</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>launchctl</string>
+				<key>recorded</key>
+				<string>756.1.1</string>
+				<key>current</key>
+				<string>756.1.1</string>
+				<key>users</key>
+				<array>
+					<string>untether</string>
+					<string>packages</string>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>com.fleetfinch.app</string>
+				<key>current</key>
+				<string>0.1.0</string>
+				<key>users</key>
+				<array>
+					<string>Fleet Finch</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>com.fleetfinch.logs</string>
+				<key>current</key>
+				<string>1.0.0</string>
+				<key>users</key>
+				<array>
+					<string>Finch Logs</string>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>com.fleetfinch.base</string>
+				<key>current</key>
+				<string>0.1.0</string>
+				<key>users</key>
+				<array>
+					<string>Fleet Finch</string>
+					<string>Finch Logs</string>
+				</array>
+			</dict>
+		</array>
+	</dict>
 </dict>
 </plist>

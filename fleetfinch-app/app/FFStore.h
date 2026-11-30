@@ -28,6 +28,7 @@ extern NSString *const FFStoreChanged;
 @property(nonatomic, readonly) NSDate *liftedAt;
 @property(nonatomic, readonly) NSArray<FFLiftedComponent *> *components;
 @property(nonatomic, readonly) FFDependencyList *dependencies;
+@property(nonatomic, readonly) NSString *build;
 
 + (instancetype)shared;
 - (NSArray<FFCleanupGroup *> *)groupsOfList:(NSString *)list;
@@ -38,6 +39,7 @@ extern NSString *const FFStoreChanged;
 - (NSUInteger)missingInComponent:(FFLiftedComponent *)component;
 - (NSDictionary<NSString *, NSString *> *)packagesOfComponent:(NSString *)identifier;
 - (NSString *)versionOfPackage:(NSString *)identifier;
+- (NSString *)versionOfSystemItem:(NSString *)identifier;
 - (void)refresh;
 - (void)measureList:(NSString *)list first:(NSString *)group;
 

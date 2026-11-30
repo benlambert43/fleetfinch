@@ -307,7 +307,7 @@ Not tested: Cydia itself after a put-back, which was not opened; the helper putt
 
 ## Patches
 
-Apply patches under Utilities (`app/FFPatchesController.m`) opens a chart of the packages that the four kept parts depend on: the iocaste untether, OpenSSH, the shell with its commands, and the package tool. It is the stock of what a patch will have to upgrade. The button at the top right, Install all upgrades, does nothing yet.
+Apply patches under Utilities (`app/FFPatchesController.m`) opens a chart of the packages that the four kept parts depend on: the iocaste untether, OpenSSH, the shell with its commands, and the package tool. It is the stock of what a patch will have to upgrade. A second chart under it, Rest of the System, lists the same four things for what else the system volume holds. The button at the top right, Install all upgrades, does nothing yet.
 
 | Column                          | Where it comes from                                                                                                |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -367,23 +367,77 @@ Not everything a part needs is a package, and the chart leaves those things out 
 
 - The untether needs no other package. Besides its own two files it runs on Apple's `racoon`, `dhcpd`, firmware loader and `libdispatch`, and on `/bin/launchctl`, which the Carbon bootstrap installed and no package owns.
 - Every program links `libSystem`, and `libgcc_s`, `libiconv`, `libz`, `libbz2` and `libstdc++` are iOS's own as well.
-- `bash` asks for `/usr/lib/libncurses.5.dylib`, and iOS answers with its own ncurses 5.4 from the shared library cache. The file of that name from the `ncurses` package is never loaded. `libreadline` and `libhistory` do load from the package's files.
+- `bash` asks for `/usr/lib/libncurses.5.dylib`, and iOS answers with its own ncurses from the shared library cache, a library called `libncurses.5.4.dylib` that reports version 5.7. The file of that name from the `ncurses` package is never loaded. `libreadline` and `libhistory` do load from the package's files.
 
 Two more things a rebuild has to know: the programs of these packages are built for ARM without naming a processor model, as packages for the first iPhones were, with `uikittools` built for ARMv6 and the untether for ARMv7. And `c_rehash` and `CA.pl` from `openssl` are Perl scripts on a device that has no Perl.
+
+### The rest of the system
+
+Apple's own parts of iOS have no releases of their own. They change only with iOS, so in the second chart the iOS row stands for all of them: about 1,900 apps, services, frameworks and libraries by Finch Logs' count. What gets a row of its own is whatever else on the system volume is released under its own version:
+
+- Safari and its web engine, WebKit;
+- the two sets of data that go out of date by themselves, the trusted root certificates and the time zone rules;
+- the libraries and programs from projects outside Apple that are built into iOS and say which release of their project they are;
+- `/bin/launchctl`, which the Carbon bootstrap added and no package owns;
+- Fleet Finch's own three packages.
+
+| Name                  | On the test iPad | Read          | Needed by                                             | Newest release | Looked up at                                        |
+| --------------------- | ---------------- | ------------- | ----------------------------------------------------- | -------------- | --------------------------------------------------- |
+| iOS                   | 9.3.5            | on the device | everything                                            | 9.3.5          | `api.ipsw.me`, the newest Apple signs for `iPad2,1` |
+| Safari                | 9.0              | on the device | Safari                                                | 27.2           | Apple's Safari release notes                        |
+| WebKit                | 601.1.46         | recorded      | shell, Fleet Finch, Finch Logs, Safari, Settings, iOS | 625.2.8        | the same notes, which give Safari 27.2 as 20625.2.8 |
+| Root certificates     | 2015111600       | on the device | everything but the package tool                       | 2025082000     | `support.apple.com/en-us/103272`                    |
+| Time zone data        | 2016e            | on the device | everything                                            | 2026f          | `data.iana.org/time-zones/tzdb/version`             |
+| zlib                  | 1.2.5            | recorded      | everything                                            | 1.4            | `github.com/madler/zlib`                            |
+| bzip2                 | 1.0.6            | recorded      | everything                                            | 1.0.8          | `sourceware.org/pub/bzip2`                          |
+| XZ Utils              | 5.0.5            | recorded      | everything but the package tool                       | 5.8.4          | `github.com/tukaani-project/xz`                     |
+| libarchive            | 2.8.3            | recorded      | everything but the package tool                       | 3.8.11         | `github.com/libarchive/libarchive`                  |
+| libiconv              | 1.11             | recorded      | everything                                            | 1.19.1         | `ftp.gnu.org/gnu/libiconv`                          |
+| ncurses               | 5.7              | recorded      | OpenSSH, shell, package tool, iOS                     | 6.6            | `ftp.gnu.org/gnu/ncurses`                           |
+| SQLite                | 3.8.10.2         | recorded      | everything but the package tool                       | 3.54.1         | `sqlite.org`                                        |
+| libxml2               | 2.9.2            | recorded      | everything but the package tool                       | 2.15.4         | `download.gnome.org/sources/libxml2`                |
+| libxslt               | 1.1.28           | recorded      | shell, Fleet Finch, Finch Logs, Safari, Settings, iOS | 1.1.45         | `download.gnome.org/sources/libxslt`                |
+| ICU                   | 55.1             | recorded      | everything but the package tool                       | 79.1           | `github.com/unicode-org/icu`                        |
+| libpcap               | 1.5.3            | recorded      | iOS                                                   | 1.11.1         | `tcpdump.org/release`                               |
+| ppp                   | 2.4.2            | recorded      | iOS                                                   | 2.5.5          | `github.com/ppp-project/ppp`                        |
+| launchctl             | 756.1.1          | recorded      | untether, package tool, Fleet Finch, Finch Logs       | 756.1.1        | nothing newer exists for it                         |
+| `com.fleetfinch.app`  | 0.1.0            | on the device | Fleet Finch                                           | 0.1.0          | this repository                                     |
+| `com.fleetfinch.logs` | 1.0.0            | on the device | Finch Logs                                            | 1.0.0          | this repository                                     |
+| `com.fleetfinch.base` | 0.1.0            | on the device | Fleet Finch, Finch Logs                               | 0.1.0          | this repository                                     |
+
+Sixteen of the 21 have a newer release. The five that do not are iOS, `launchctl` and Fleet Finch's own three packages.
+
+The versions inside iOS were not taken from file names, which mislead: `libncurses.5.4.dylib` reports ncurses 5.7, and `libbz2.1.0.5.dylib` reports 1.0.6. A throwaway program on the iPad asked each library through its own function or variable, such as `zlibVersion`, `sqlite3_libversion` and `curses_version`, and `pppd` was asked for its version. These libraries live in the shared library cache and cannot change without a new one, so the list records their versions for build 13G36 and the app shows them on that build only. On any other build they read Not checked. The versions of iOS, Safari, the certificates and the time zone data are read from the device every time, so a patch that replaces the certificates will show here.
+
+Needed by comes from the device's own record of what links what. Finch Logs has read the libraries that each of the 1,708 programs, libraries and plug-ins on the device links, the 915 in the shared library cache among them. An app needs a library when one of its programs reaches it through those links, however many steps away. The apps are the four parts of the first chart, each with the packages it reaches there, then Fleet Finch, Finch Logs, Safari with the helper processes of WebKit, Settings, and iOS, which stands for every other program on the device. Everything means all nine. Four rows are not libraries and were set by hand: iOS and the time zone data are needed by all, the certificates by whatever reaches `Security.framework`, and `launchctl` by the untether, which loads the added launch services with it, by dpkg, which looks for it before an install, and by the install scripts of both Finch packages.
+
+Most libraries are needed by nearly everything, because the frameworks every app starts with link them: Foundation alone links `libarchive`, `libxml2` and ICU. The rows that stand apart are the useful ones. Only iOS's own services use `libpcap` and `pppd`, and the package tool reaches very little of iOS.
+
+Left out, because nothing on the device says which release of their project they are:
+
+- libraries that carry only Apple's own build numbers: libedit 43, the BIND resolver 60, OpenBSM 28.1, CMPH 6, CRFsuite 37, marisa-trie 3, Protocol Buffers, Heimdal 453.40.10, the IPsec tools with `racoon` 292.40.4, libc++ 237.2 and libstdc++ 104.2;
+- HTML Tidy, whose release here is named by its date, 31 October 2006, where today's is 5.8.0;
+- copies of other projects' code inside Apple's frameworks, such as the libpng and libtiff in ImageIO and the zlib in `libcompression`.
+
+Three more things the look-ups showed. 9.3.5 is still the newest iOS that Apple signs for this model, so the iOS row cannot move. Apple's own page gives 2015111600 as the certificate list of iOS 9, the one on the device, and 2025082000 as today's. And ICU 55.1 carries Unicode 7.0 and its own copy of the time zone rules, 2016e as well.
 
 ### Keeping the list current
 
 `Dependencies.plist` has the date of the look-up in `checked` and one entry for each package: `id`, `current`, `needs`, and `successor` where the software goes by another name now. The order of the entries is the order of the rows. To bring it up to date, look up each package at the place the table above names, change `current` and set `checked` to the day. The parts and which packages they are made of come from `Cydia.plist`, so they are not repeated here.
 
+The second chart is the `system` entry of the same file: the `model` and `build` its recorded versions were read on, `apps`, the nine names that Everything stands for, and `items`. An item has `id`, `current` and `users`, and says where its version comes from: `plist` and `key` for a value in a property list on the device, `file` for the first line of a file, `recorded` for a version that holds for that build of iOS, or none of these for a package that dpkg lists. The current versions of the three Finch packages are written there by hand and have to follow their `control` files.
+
 ### What it was tested on
 
 Tested on the iPad 2 on iOS 9.3.5 with Cydia removed.
 
-- The chart was captured at 768 and 1,024 points across, and with an iPhone-only build at 320 and 480, and turned from one to the other while open. In every case each cell had room for its text. On a screen less than 375 points across, the button's title is set smaller so that the page's title fits beside it.
-- Opening the page holds the main thread for 12 ms before it moves, 23 ms the first time, when the text is measured. iOS then takes about 0.17 seconds to draw the first screen of 16 packages. Text heights and row heights are kept after the first measuring; before that the page took half a second.
+- Both charts were captured at 768 and 1,024 points across, and with an iPhone-only build at 320 and 480, and turned from one to the other while open. In every case each cell had room for its text. Under 500 points the text is a size smaller and the columns have widths of their own, set so that the ten-digit certificate versions stay on one line. On a screen less than 375 points across, the button's title is set smaller so that the page's title fits beside it.
+- Opening the page holds the main thread for 24 ms before it moves, 40 ms the first time, when the text of both charts is measured. iOS then takes about 0.19 seconds to draw the first screen of 16 packages. Text heights and row heights are kept after the first measuring; before that the page took half a second with one chart.
 - The line shown before the first reading was seen at the start of the app and gave way to the chart.
 - `FFVersionIsNewer` gave the same answer as `dpkg --compare-versions` on the device for 87 pairs of versions: every installed and current version in the list both ways round, and cases with epochs, revisions, `~` and letters.
 - The reader of dpkg's records was run on the device against the 114 set-aside entries, which is what a device with Cydia still installed has, and found the same 24 versions that Fleet Finch recorded.
 - Next to a build of the commit before it, the package differs in the app's program and the new list and in nothing else: the root helper and both launch services are the same files.
 
-Not tested: a device where Cydia is still installed, a real touch on the button, and another jailbreak, where the packages may differ and a row would read Not installed.
+- A build whose list named another build of iOS showed Not checked for each of the 14 recorded versions, highlighted none of them, and said in the footer which build the device runs. The versions read from the device, iOS, Safari, the certificates, the time zone data and the three packages, were unchanged.
+
+Not tested: a device where Cydia is still installed, a real touch on the button, another jailbreak, where the packages may differ and a row would read Not installed, and another model or build of iOS, where which app needs what has not been worked out.
