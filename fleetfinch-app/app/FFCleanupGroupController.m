@@ -104,7 +104,7 @@ static NSString *FFShownName(NSString *path) {
   }
   NSMutableArray<FFSection *> *sections = [NSMutableArray new];
   if (actions.count > 0) {
-    [sections addObject:[FFSection sectionWithTitle:nil rows:actions footer:_group.about]];
+    [sections addObject:[FFSection sectionWithTitle:nil rows:actions footer:nil]];
   }
   [sections addObject:[FFSection sectionWithTitle:@"What Is in It"
                                             count:paths.count

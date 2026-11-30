@@ -168,15 +168,10 @@ static NSDictionary *FLHealthReport(FLReportSource source) {
     return [FLReportCount([entry[@"errors"] unsignedLongLongValue], @"error", @"errors")
       stringByAppendingString:@" logged"];
   });
-  NSString *meaning =
-    @"A report is a file iOS wrote about the component, such as a crash report. An ending is "
-    @"bad when a service stopped with a signal or an exit code other than 0. Faults and "
-    @"errors are the messages it wrote to the system log at those levels. A program that "
-    @"only ever runs as a service or an app is counted there.";
   return @{
     @"title" : FLReportTitle(@"health"),
     @"made" : [NSDate date],
-    @"notes" : @[ FLWatched(usage), meaning ],
+    @"notes" : @[ FLWatched(usage) ],
     @"sections" : @[
       FLReportSection(@"Had reports written about them", nil, reported),
       FLReportSection(@"Ended badly", nil, ended),
@@ -308,20 +303,14 @@ static NSDictionary *FLConnectionsReport(FLReportSource source) {
   }
   NSDate *began = [traffic[@"began"] isKindOfClass:[NSDate class]] ? traffic[@"began"]
                                                                   : [NSDate date];
-  NSString *counted = [NSString
-    stringWithFormat:@"Counted since %@. A connection is counted when it closes, with the bytes "
-                     @"it carried each way.",
-                     FLFormatDay(began)];
-  NSString *naming = [traffic[@"naming"] boolValue]
-    ? @"A server is shown by name when its name was looked up over Wi-Fi while Finch Logs was "
-      @"watching, and by address otherwise."
-    : @"Name lookups are not being watched, so servers are shown by address.";
-  NSString *watching = [traffic[@"watching"] boolValue]
-    ? @""
-    : @"The kernel's record of connections is not open, so nothing new is being counted.";
-  NSMutableArray<NSString *> *notes = [NSMutableArray arrayWithObjects:counted, naming, nil];
-  if (watching.length > 0) {
-    [notes addObject:watching];
+  NSMutableArray<NSString *> *notes = [NSMutableArray
+    arrayWithObject:[NSString stringWithFormat:@"Counted since %@.", FLFormatDay(began)]];
+  if (![traffic[@"naming"] boolValue]) {
+    [notes addObject:@"Name lookups are not being watched, so servers are shown by address."];
+  }
+  if (![traffic[@"watching"] boolValue]) {
+    [notes addObject:@"The kernel's record of connections is not open, so nothing new is being "
+                     @"counted."];
   }
   return @{
     @"title" : FLReportTitle(@"connections"),
@@ -332,8 +321,7 @@ static NSDictionary *FLConnectionsReport(FLReportSource source) {
       FLReportSection(@"Servers, and the programs that talk to them", nil, reached),
       FLReportSection(@"Programs that wait for connections", nil, listeners),
       FLReportSection(@"Connections open now", nil, open),
-      FLReportSection(@"Names that were looked up and do not exist",
-                      @"The answer does not say which program asked.", missing),
+      FLReportSection(@"Names that were looked up and do not exist", nil, missing),
     ],
   };
 }
@@ -393,23 +381,15 @@ static NSDictionary *FLLoadedReport(FLReportSource source) {
   }
   NSDate *began = [loaded[@"began"] isKindOfClass:[NSDate class]] ? loaded[@"began"]
                                                                  : [NSDate date];
-  NSString *counted = [NSString
-    stringWithFormat:@"Counted since %@, in %@ looks at running programs. Every running program "
-                     @"is looked at every five minutes while the device is awake, and each new "
-                     @"one 2 and 20 seconds after it starts.",
-                     FLFormatDay(began), loaded[@"looks"] ?: @0];
-  NSString *limits =
-    @"What a program loads and lets go of between two looks is missed, and so is everything "
-    @"loaded by a program that runs for less than two seconds.";
+  NSString *counted =
+    [NSString stringWithFormat:@"Counted since %@, in %@ looks at running programs.",
+                               FLFormatDay(began), loaded[@"looks"] ?: @0];
   return @{
     @"title" : FLReportTitle(@"loaded"),
     @"made" : [NSDate date],
-    @"notes" : @[ counted, limits ],
+    @"notes" : @[ counted ],
     @"sections" : @[
-      FLReportSection(@"Loaded from files of their own",
-                      @"These are outside the shared library cache, so each is a file that "
-                      @"could be removed, and each was in use.",
-                      apart),
+      FLReportSection(@"Loaded from files of their own", nil, apart),
       FLReportSection(@"Loaded from the shared library cache", nil, shared),
       FLReportSection(@"Programs that could not be looked into", nil, closed),
     ],

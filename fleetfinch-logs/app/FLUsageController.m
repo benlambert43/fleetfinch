@@ -298,9 +298,7 @@ static NSArray<NSString *> *FLUsageKinds(void) {
     : [NSString stringWithFormat:@", %@ of those with their file read", counts[@"read"] ?: @0];
   section.footer = [NSString
     stringWithFormat:@"%@ found, %@ never seen running%@. Counted since %@, with the device "
-                     @"awake for %@ of that time. A run of only a few milliseconds can go "
-                     @"unnamed. iOS starts some apps by itself where nobody sees them, so an "
-                     @"app can have run without being in front.%@",
+                     @"awake for %@ of that time.%@",
                      counts[@"total"] ?: @0, counts[@"never"] ?: @0, fronted,
                      [began isKindOfClass:[NSDate class]] ? FLFormatDay(began) : @"the start",
                      FLFormatDuration([report[@"watched"] doubleValue]), unlisted];

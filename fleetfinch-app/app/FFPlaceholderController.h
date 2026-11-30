@@ -2,6 +2,6 @@
 
 @interface FFPlaceholderController : FFListController
 
-- (instancetype)initWithTitle:(NSString *)title about:(NSString *)about;
+- (instancetype)initWithTitle:(NSString *)title;
 
 @end

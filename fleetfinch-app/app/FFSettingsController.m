@@ -6,12 +6,7 @@
   NSDictionary *info = [NSBundle mainBundle].infoDictionary;
   return @[
     [FFSection sectionWithTitle:@"Device"
-                           rows:@[
-                             [FFRow rowWithTitle:@"More Settings"
-                                          detail:nil
-                                           about:@"Settings for this device that the stock "
-                                                 @"Settings app does not have."],
-                           ]
+                           rows:@[ [FFRow placeholderWithTitle:@"More Settings"] ]
                          footer:nil],
     [FFSection sectionWithTitle:@"About"
                            rows:@[

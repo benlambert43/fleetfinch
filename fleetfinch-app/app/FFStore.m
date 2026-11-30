@@ -188,6 +188,7 @@ static NSDictionary *FFLiftSummary(void) {
 @property(nonatomic) NSString *build;
 @property(nonatomic) NSArray<FFPatch *> *patches;
 @property(nonatomic) NSDictionary *patchJournal;
+@property(nonatomic) NSDictionary *onboarding;
 
 @end
 
@@ -230,6 +231,7 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   FFReading *reading = [FFReading new];
   reading.progress = FFReadProgress();
   reading.room = FFRoomAt(@"/");
+  reading.onboarding = FFReadOnboarding();
   if (!whole && [reading.progress[@"running"] boolValue]) {
     return reading;
   }
@@ -591,6 +593,10 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
     _room = reading.room;
     changed = YES;
   }
+  if (!FFSame(_onboarding, reading.onboarding)) {
+    _onboarding = reading.onboarding;
+    changed = YES;
+  }
   if (reading.full) {
     NSDictionary *lift = reading.lift;
     BOOL lifted = [lift[@"lifted"] boolValue];
@@ -607,7 +613,6 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
     _dependencies = reading.dependencies;
     _versions = reading.versions;
     _systemVersions = reading.systemVersions;
-    _build = reading.build;
     _tested = reading.tested;
     _waiting = reading.waiting;
     _missing = reading.missing;

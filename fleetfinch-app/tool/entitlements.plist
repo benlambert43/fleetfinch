@@ -18,5 +18,7 @@
   <true/>
   <key>com.apple.springboard.iconState</key>
   <true/>
+  <key>com.apple.springboard.launchapplications</key>
+  <true/>
 </dict>
 </plist>

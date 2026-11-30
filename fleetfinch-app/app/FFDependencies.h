@@ -13,6 +13,7 @@
 @property(nonatomic, copy) NSString *plist;
 @property(nonatomic, copy) NSString *key;
 @property(nonatomic, copy) NSString *file;
+@property(nonatomic, copy) NSString *upgrade;
 
 @end
 

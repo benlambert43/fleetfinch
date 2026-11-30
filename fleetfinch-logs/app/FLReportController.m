@@ -176,7 +176,6 @@ static NSArray<NSDictionary *> *FLReportSections(NSDictionary *report) {
     FLRow *row = [facts add:fact[0] detail:fact[1]];
     row.stacked = fact[1].length > FLReportLongFact;
   }
-  facts.footer = @"Touch and hold a row to copy it.";
   [sections addObject:facts];
   NSDictionary *item = [self installed];
   if (item != nil) {
@@ -190,7 +189,6 @@ static NSArray<NSDictionary *> *FLReportSections(NSDictionary *report) {
                                                         initWithItem:item]
                                              animated:YES];
                                }]];
-    more.footer = @"Its size, what it needs, what needs it, and what has been seen using it.";
     [sections addObject:more];
   }
   NSDictionary *action = _row[@"action"];
@@ -316,15 +314,15 @@ static NSArray<NSDictionary *> *FLReportSections(NSDictionary *report) {
 
 + (NSArray<NSArray<NSString *> *> *)kinds {
   return @[
-    @[ @"candidates", @"What Looks Unused", @"Installed things nothing recorded has used" ],
-    @[ @"touched", @"Files Read", @"What has been read, what never has, and what a start reads" ],
-    @[ @"health", @"Problems", @"Reports, bad endings, faults and errors, per component" ],
-    @[ @"connections", @"Servers", @"Which programs talk to which servers" ],
-    @[ @"loaded", @"Loaded Libraries", @"What running programs have really loaded" ],
-    @[ @"opened", @"Files Reached", @"Which parts of the system had files opened" ],
-    @[ @"talks", @"Connections Between Programs", @"Who holds a connection to whom" ],
-    @[ @"calls", @"System Calls", @"The calls each program makes of the kernel" ],
-    @[ @"changes", @"Changes", @"What has been set aside, and what differs since" ],
+    @[ @"candidates", @"What Looks Unused" ],
+    @[ @"touched", @"Files Read" ],
+    @[ @"health", @"Problems" ],
+    @[ @"connections", @"Servers" ],
+    @[ @"loaded", @"Loaded Libraries" ],
+    @[ @"opened", @"Files Reached" ],
+    @[ @"talks", @"Connections Between Programs" ],
+    @[ @"calls", @"System Calls" ],
+    @[ @"changes", @"Changes" ],
   ];
 }
 

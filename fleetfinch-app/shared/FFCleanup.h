@@ -10,6 +10,7 @@ extern NSString *const FFRemovedFolder;
 extern NSString *const FFBatchFolder;
 extern NSString *const FFJournalPath;
 extern NSString *const FFProgressPath;
+extern NSString *const FFLogPath;
 extern NSString *const FFRequestFolder;
 extern NSString *const FFCleanupChanged;
 extern NSString *const FFVerbRemove;
@@ -25,7 +26,6 @@ typedef NS_ENUM(NSInteger, FFItemState) {
 
 @property(nonatomic, copy) NSString *identifier;
 @property(nonatomic, copy) NSString *title;
-@property(nonatomic, copy) NSString *about;
 @property(nonatomic, copy) NSArray<NSString *> *paths;
 @property(nonatomic, copy) NSString *list;
 @property(nonatomic) BOOL discard;
@@ -36,7 +36,6 @@ typedef NS_ENUM(NSInteger, FFItemState) {
 
 @property(nonatomic, copy) NSString *identifier;
 @property(nonatomic, copy) NSString *title;
-@property(nonatomic, copy) NSString *about;
 @property(nonatomic, copy) NSArray<NSString *> *packages;
 @property(nonatomic, copy) NSArray<NSString *> *paths;
 @property(nonatomic, copy) NSArray<NSString *> *changing;
@@ -73,4 +72,5 @@ NSString *FFFormatDay(NSDate *date);
 NSString *FFDeviceModel(void);
 NSString *FFHardwareValue(NSString *key);
 NSString *FFSystemVersion(void);
+NSDate *FFBootTime(void);
 BOOL FFListIsTested(NSString *list);

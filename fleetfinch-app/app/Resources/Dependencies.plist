@@ -340,6 +340,8 @@
 				<string>CFBundleShortVersionString</string>
 				<key>current</key>
 				<string>2026040100</string>
+				<key>upgrade</key>
+				<string>root-certificates</string>
 				<key>users</key>
 				<array>
 					<string>untether</string>
@@ -359,6 +361,8 @@
 				<string>/usr/share/zoneinfo/+VERSION</string>
 				<key>current</key>
 				<string>2026f</string>
+				<key>upgrade</key>
+				<string>time-zone-data</string>
 				<key>users</key>
 				<array>
 					<string>untether</string>

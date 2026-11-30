@@ -261,8 +261,7 @@ NSDictionary *FLTouchedReport(FLReportSource source) {
   NSMutableArray<NSString *> *notes = [NSMutableArray new];
   if (counting == nil) {
     [notes addObject:@"What is installed has not been listed since Finch Logs began to look at "
-                     @"when files were last read. The service lists it within a few minutes of "
-                     @"starting."];
+                     @"when files were last read."];
   } else {
     [notes addObject:[NSString
                        stringWithFormat:@"Counting since %@, as of the listing made %@. Of the "
@@ -281,70 +280,34 @@ NSDictionary *FLTouchedReport(FLReportSource source) {
                                           : [@" on " stringByAppendingString:FLFormatDay(boot)]]];
     [notes addObject:[NSString
                        stringWithFormat:@"%@ files, taking %@, have not been read since iOS was "
-                                        @"installed on this device: they still carry a time of "
-                                        @"last reading from before the system volume was made. "
-                                        @"iOS keeps no such times until a jailbreak makes that "
-                                        @"volume writable, so this covers the time since "
-                                        @"then.",
+                                        @"installed on this device.",
                                         reading[@"untouched"] ?: @0,
                                         FLFormatBytes([reading[@"untouchedBytes"]
                                           unsignedLongLongValue])]];
   }
-  [notes addObject:@"The file system notes when each file on the system volume was last read. "
-                   @"Reading a file, mapping it into memory and running it all move that time, "
-                   @"so this covers every file, all of the time, and costs nothing while the "
-                   @"device runs. Finch Logs puts the time back after its own reading. A size "
-                   @"is the space on the volume."];
-  [notes addObject:@"A program that already holds a file in memory does not read it again, so "
-                   @"what long-running services use shows once the device has restarted since "
-                   @"the count began. Another tool that reads everything, such as a search of "
-                   @"the whole volume, makes everything look read."];
-  [notes addObject:@"A time from before the count began is shown as it stands. For a program or "
-                   @"a library it may be an older Finch Logs' own doing, which read each of "
-                   @"them whenever it listed what is installed."];
   NSUInteger starts = [startup[@"starts"] unsignedIntegerValue];
   NSString *started = starts == 0
-    ? @"Nothing has been recorded about a start yet. The service lists what the device read "
-      @"while starting when it lists what is installed within fifteen minutes of a start."
+    ? @"Nothing has been recorded about a start yet."
     : [NSString stringWithFormat:@"What the device read while starting has been recorded for "
-                                 @"%@, the last on %@: every file read from the start "
-                                 @"until the listing a few minutes after it. iOS keeps the "
-                                 @"system volume read-only for the first part of a start, "
-                                 @"about 20 seconds on this kind of jailbreak, and nothing "
-                                 @"read then leaves a trace.",
+                                 @"%@, the last on %@.",
                                  FLReportCount(starts, @"start", @"starts"),
                                  FLDay(startup[@"at"]) == nil ? @"" : FLFormatDay(startup[@"at"])];
-  NSString * (^sized)(NSArray<NSDictionary *> *, NSString *) =
-    ^NSString *(NSArray<NSDictionary *> *rows, NSString *note) {
-      return [NSString stringWithFormat:@"%@ in all. %@", FLFormatBytes(FLWeightOf(rows)), note];
-    };
+  NSString * (^sized)(NSArray<NSDictionary *> *) = ^NSString *(NSArray<NSDictionary *> *rows) {
+    return [NSString stringWithFormat:@"%@ in all.", FLFormatBytes(FLWeightOf(rows))];
+  };
   return @{
     @"title" : FLReportTitle(@"touched"),
     @"made" : [NSDate date],
     @"notes" : notes,
     @"sections" : @[
-      FLReportSection(@"Installed things nothing has read",
-                      sized(unread, @"Apps, extensions, XPC services, frameworks and bundles "
-                                    @"with no file read since the count began, largest first."),
-                      unread),
-      FLReportSection(@"Folders of other files nothing has read",
-                      sized(quiet, @"Fonts, sounds, language data and the like, outside any "
-                                   @"installed thing."),
-                      quiet),
-      FLReportSection(@"Programs and libraries nothing has read",
-                      sized(idle, @"Single files outside any app or bundle. Running a program "
-                                  @"or loading a library reads its file."),
-                      idle),
-      FLReportSection(@"Translations, by language",
-                      sized(languages, @"Every folder of translated text and pictures on the "
-                                       @"system volume, added up by language."),
-                      languages),
-      FLReportSection(@"Largest files nothing has read",
-                      sized(largest, @"Single files of 128 KB or more, wherever they are."),
-                      largest),
+      FLReportSection(@"Installed things nothing has read", sized(unread), unread),
+      FLReportSection(@"Folders of other files nothing has read", sized(quiet), quiet),
+      FLReportSection(@"Programs and libraries nothing has read", sized(idle), idle),
+      FLReportSection(@"Translations, by language", sized(languages), languages),
+      FLReportSection(@"Largest files nothing has read", sized(largest), largest),
       FLReportSection(@"Read while the device was starting", started, starting),
-      FLReportSection(@"Installed things that were read from", @"The latest first.", used),
-      FLReportSection(@"Folders of other files that were read from", @"The latest first.", busy),
+      FLReportSection(@"Installed things that were read from", nil, used),
+      FLReportSection(@"Folders of other files that were read from", nil, busy),
     ],
   };
 }

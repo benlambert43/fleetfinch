@@ -49,7 +49,7 @@ BOOL FFWiFiStaysJoinedAsleep(void) {
   return stays;
 }
 
-int FFKeepReachable(void) {
+int FFKeepReachable(CFTimeInterval seconds) {
   if (getuid() != 0) {
     fprintf(stderr, "fleetfinch: only root may ask Wi-Fi to stay joined\n");
     return 1;
@@ -65,6 +65,12 @@ int FFKeepReachable(void) {
                                        kCFRunLoopDefaultMode);
   WiFiManagerClientRegisterServerRestartCallback(FFJoinedClient, FFWiFiCameBack, NULL);
   FFAskToStayJoined();
+  if (seconds > 0) {
+    printf("Wi-Fi stays joined while the device sleeps, for %.0f seconds.\n", seconds);
+    fflush(stdout);
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, seconds, false);
+    return 0;
+  }
   CFRunLoopTimerRef timer =
     CFRunLoopTimerCreate(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + FFLookFirst,
                          FFLookEvery, 0, 0, FFLookAgain, NULL);

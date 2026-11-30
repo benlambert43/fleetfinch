@@ -54,34 +54,21 @@ static NSString *FFUsers(FFDependency *item, NSArray<NSString *> *apps) {
   return [item.parts componentsJoinedByString:@", "];
 }
 
-static NSString *FFAbout(FFDependencyList *list) {
-  NSString *checked =
-    list.checked != nil ? [@", looked up on " stringByAppendingString:list.checked] : @"";
-  return [NSString
-    stringWithFormat:@"Package version is what this device has. Current version is the newest "
-                     @"release of the software%@, highlighted where it is newer than what is "
-                     @"here. A name in brackets is the name the software goes by now. The source "
-                     @"these packages came from has nothing newer.\n\nA part is listed beside a "
-                     @"package when it is made of it, or when one of its packages declares it, "
-                     @"loads a library of it or runs a program of it, directly or through another "
-                     @"package.",
-                     checked];
-}
-
-static NSString *FFAboutSystem(FFDependencyList *list, NSString *build) {
-  BOOL same = build == nil || [list.build isEqualToString:build];
-  NSString *here = same ? @"" : [NSString stringWithFormat:@", and this device runs %@", build];
-  return [NSString
-    stringWithFormat:@"The rest of what the system volume holds that has releases of its own: "
-                     @"iOS with Safari and its web engine, its trusted certificates and time "
-                     @"zone data, the libraries and programs of other projects that are built "
-                     @"into iOS, the launch tool the jailbreak added, and Fleet Finch's own "
-                     @"packages. A version from inside iOS was read on build %@ and is shown on "
-                     @"that build only%@.\n\nEverything is the four parts above, Fleet Finch, "
-                     @"Finch Logs, Safari, Settings and iOS, which stands for its own services. "
-                     @"What each of them needs was worked out on %@ from the libraries its "
-                     @"programs link.",
-                     list.build, here, list.model];
+NSString *FFPatchesSummary(void) {
+  FFStore *store = [FFStore shared];
+  NSArray<FFPatch *> *patches = store.patches;
+  if (patches == nil) {
+    return @"Checking";
+  }
+  if (patches.count == 0) {
+    return @"None in this version";
+  }
+  NSUInteger installed = patches.count - [store pendingPatches].count;
+  if (installed == 0) {
+    return @"Not installed";
+  }
+  return [NSString stringWithFormat:@"%lu of %lu installed", (unsigned long)installed,
+                                    (unsigned long)patches.count];
 }
 
 @implementation FFPatchesController {
@@ -154,12 +141,10 @@ static NSString *FFAboutSystem(FFDependencyList *list, NSString *build) {
   }
   NSArray<FFPatch *> *pending = [store pendingPatches];
   if (pending.count == 0) {
-    NSString *message =
-      store.patches.count == 0
-        ? @"No upgrade came with this version of Fleet Finch."
-        : @"Every upgrade that came with this version of Fleet Finch is installed. A row that "
-          @"is still highlighted is software these upgrades do not replace, such as iOS's own "
-          @"copies of its libraries.";
+    NSString *message = store.patches.count == 0
+                          ? @"No upgrade came with this version of Fleet Finch."
+                          : @"Every upgrade that came with this version of Fleet Finch is "
+                            @"installed.";
     [self tell:@"Nothing to install" message:message];
     return;
   }
@@ -293,8 +278,8 @@ static NSString *FFAboutSystem(FFDependencyList *list, NSString *build) {
   return (CGFloat)heights[chart][row].doubleValue;
 }
 
-- (FFSection *)chartTitled:(NSString *)title rows:(NSArray<FFRow *> *)rows about:(NSString *)about {
-  FFSection *chart = [FFSection sectionWithTitle:title rows:rows footer:about];
+- (FFSection *)chartTitled:(NSString *)title rows:(NSArray<FFRow *> *)rows {
+  FFSection *chart = [FFSection sectionWithTitle:title rows:rows footer:nil];
   chart.widths = @[ @148, @116, @258, @114 ];
   chart.narrowWidths = @[ @74, @64, @68, @72 ];
   return chart;
@@ -315,12 +300,7 @@ static NSString *FFAboutSystem(FFDependencyList *list, NSString *build) {
   if (rows.count == 0) {
     [rows addObject:[FFRow rowWithTitle:@"Upgrades" detail:@"None in this version"]];
   }
-  return [FFSection
-    sectionWithTitle:@"Upgrades in This Version"
-                rows:rows
-              footer:@"Install all upgrades installs these one at a time, in this order, and "
-                     @"keeps what each one replaces. Once one is installed, the rows of the "
-                     @"charts below that it upgrades show its version."];
+  return [FFSection sectionWithTitle:@"Upgrades in This Version" rows:rows footer:nil];
 }
 
 - (NSArray<FFSection *> *)buildSections {
@@ -335,23 +315,35 @@ static NSString *FFAboutSystem(FFDependencyList *list, NSString *build) {
                            footer:nil],
     ];
   }
+  NSMutableSet<NSString *> *bundled = [NSMutableSet new];
+  NSMutableSet<NSString *> *covered = [NSMutableSet new];
+  for (FFPatch *patch in store.patches) {
+    [bundled addObject:patch.identifier];
+    [covered addObjectsFromArray:patch.upgrades];
+  }
   NSMutableArray<FFRow *> *packages = [NSMutableArray arrayWithObject:FFHeadings()];
   for (FFDependency *dependency in list.packages) {
+    if (![covered containsObject:dependency.identifier]) {
+      continue;
+    }
     NSString *installed = [store versionOfPackage:dependency.identifier];
     NSString *users = [dependency.parts componentsJoinedByString:@", "];
     [packages addObject:FFLine(dependency, installed, users)];
   }
   NSMutableArray<FFSection *> *charts = [NSMutableArray new];
-  [charts addObject:[self chartTitled:@"Dependencies" rows:packages about:FFAbout(list)]];
+  if (packages.count > 1) {
+    [charts addObject:[self chartTitled:@"Dependencies" rows:packages]];
+  }
   NSMutableArray<FFRow *> *system = [NSMutableArray arrayWithObject:FFHeadings()];
   for (FFDependency *item in list.system) {
+    if (item.upgrade == nil || ![bundled containsObject:item.upgrade]) {
+      continue;
+    }
     NSString *installed = [store versionOfSystemItem:item.identifier];
     [system addObject:FFLine(item, installed, FFUsers(item, list.apps))];
   }
-  if (list.system.count > 0) {
-    [charts addObject:[self chartTitled:@"Rest of the System"
-                                   rows:system
-                                  about:FFAboutSystem(list, store.build)]];
+  if (system.count > 1) {
+    [charts addObject:[self chartTitled:@"Rest of the System" rows:system]];
   }
   [self keep:charts];
   _lead = 1;

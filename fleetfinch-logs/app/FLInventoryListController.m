@@ -191,24 +191,6 @@ static NSUInteger FLInventoryUsers(NSDictionary *item) {
   [self.navigationController pushViewController:page animated:YES];
 }
 
-- (NSString *)noteFor:(NSUInteger)found {
-  NSDictionary<NSString *, NSString *> *notes = @{
-    @"app" : @"An app's size includes the extensions and services inside it.",
-    @"service" : @"Each is a definition launchd starts a program from. One that is disabled, or "
-                 @"not loaded on this model, never starts.",
-    @"framework" : @"Most frameworks keep their code in the shared library cache, so removing "
-                   @"a framework's folder frees only the size shown.",
-    @"library" : @"A library in the shared cache takes no space of its own and cannot be "
-                 @"removed by itself.",
-    @"program" : @"Run By names the launch services that start a program.",
-    FLInventoryOtherFiles : @"Files that belong to no app, service, framework, bundle, program "
-                            @"or library, by the folder they are in.",
-  };
-  NSString *note = notes[_kind];
-  NSString *count = [NSString stringWithFormat:@"%lu shown.", (unsigned long)found];
-  return note == nil ? count : [NSString stringWithFormat:@"%@ %@", count, note];
-}
-
 - (BOOL)matches:(NSDictionary *)item {
   if (_search.length == 0) {
     return YES;
@@ -282,7 +264,7 @@ static NSUInteger FLInventoryUsers(NSDictionary *item) {
     row.stacked = YES;
     [section addRow:row];
   }
-  section.footer = [self noteFor:chosen.count];
+  section.footer = [NSString stringWithFormat:@"%lu shown.", (unsigned long)chosen.count];
   return @[ section ];
 }
 

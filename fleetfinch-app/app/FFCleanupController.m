@@ -103,9 +103,9 @@ NSString *FFCleanupSummary(void) {
 
 - (NSString *)caution {
   if ([[FFStore shared] listIsTested:FFListStock]) {
-    return @"";
+    return nil;
   }
-  return [NSString stringWithFormat:@" This list was tested on other devices, not on %@ with "
+  return [NSString stringWithFormat:@"This list was tested on other devices, not on %@ with "
                                     @"iOS %@.",
                                     FFDeviceModel(), FFSystemVersion()];
 }
@@ -133,12 +133,7 @@ NSString *FFCleanupSummary(void) {
   } else if ([self working]) {
     [rows addObject:[FFRow rowWithTitle:@"Working" detail:@"Waiting for the helper"]];
   }
-  NSString *about = @"Removes the stock apps and services this device has been tested without. "
-                    @"Safari and Settings stay. Each thing is copied to the data volume first, "
-                    @"so it can be put back.";
-  return [FFSection sectionWithTitle:nil
-                                rows:rows
-                              footer:[about stringByAppendingString:[self caution]]];
+  return [FFSection sectionWithTitle:nil rows:rows footer:[self caution]];
 }
 
 - (FFSection *)groupSection {
@@ -200,8 +195,12 @@ NSString *FFCleanupSummary(void) {
   BOOL idle = ![self working];
   if (idle && total.present > 0) {
     NSString *message = [NSString stringWithFormat:@"%@ will be copied to the data volume and "
-                                                   @"deleted from the system volume.%@",
-                                                   FFThings(total.present), [self caution]];
+                                                   @"deleted from the system volume.",
+                                                   FFThings(total.present)];
+    NSString *caution = [self caution];
+    if (caution != nil) {
+      message = [message stringByAppendingFormat:@" %@", caution];
+    }
     [rows addObject:[FFRow buttonWithTitle:@"Remove Stock Apps and Services"
                                destructive:YES
                                     action:^{

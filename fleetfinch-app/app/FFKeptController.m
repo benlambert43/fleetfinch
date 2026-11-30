@@ -27,13 +27,9 @@
   }
   NSDate *lifted = store.liftedAt;
   NSString *since = lifted != nil
-    ? [NSString stringWithFormat:@" Fleet Finch has kept it itself since %@, and dpkg no "
-                                 @"longer lists these packages.",
-                                 FFFormatDay(lifted)]
-    : @" These are still Cydia's packages. Fleet Finch takes them over when Cydia is removed.";
-  return [FFSection sectionWithTitle:@"Came as"
-                                rows:rows
-                              footer:[_component.about stringByAppendingString:since]];
+    ? [NSString stringWithFormat:@"Fleet Finch has kept it itself since %@.", FFFormatDay(lifted)]
+    : @"These are still Cydia's packages.";
+  return [FFSection sectionWithTitle:@"Came as" rows:rows footer:since];
 }
 
 - (NSArray<FFSection *> *)buildSections {

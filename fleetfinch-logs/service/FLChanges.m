@@ -1038,28 +1038,17 @@ NSDictionary *FLChangesReport(FLReportSource source) {
     double awake = MAX(0, [usage[@"watched"] doubleValue] - [baseline[@"watched"] doubleValue]);
     NSString *note = baseline.count == 0
       ? @"What was counted before this change was not kept, so nothing can be compared."
-      : [NSString stringWithFormat:@"The device has been awake for %@ since. Each line is "
-                                   @"something that differs from before the change, which "
-                                   @"does not prove the change caused it.",
+      : [NSString stringWithFormat:@"The device has been awake for %@ since.",
                                    FLFormatDuration(awake)];
     NSString *title = [NSString stringWithFormat:@"Since change %@, %@", record[@"id"],
                                                  [record[@"path"] lastPathComponent]];
     [sections addObject:FLReportSection(title, note, FLCompare(baseline, usage))];
   }
   [sections insertObject:FLReportSection(@"Changes", nil, listed) atIndex:0];
-  NSString *how =
-    @"finchlog hold NAME sets a part of iOS aside, where iOS no longer finds it, and unloads "
-    @"it first if it is a launch service. finchlog restore NUMBER puts it back, finchlog store "
-    @"NUMBER moves it off the system volume to free the space, and finchlog discard NUMBER "
-    @"deletes it for good.";
-  NSString *trial =
-    @"A change that has not been through a restart is put back by itself if, some minutes "
-    @"after the next restart, the Home screen is not running, the device does not answer on "
-    @"its SSH port or it has no network address, when it did before the change.";
   return @{
     @"title" : FLReportTitle(@"changes"),
     @"made" : [NSDate date],
-    @"notes" : @[ how, trial ],
+    @"notes" : @[],
     @"sections" : sections,
   };
 }

@@ -3,4 +3,4 @@
 extern NSString *const FFStayJoinedService;
 
 BOOL FFWiFiStaysJoinedAsleep(void);
-int FFKeepReachable(void);
+int FFKeepReachable(CFTimeInterval seconds);

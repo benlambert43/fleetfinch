@@ -16,6 +16,8 @@
 #import "FFCopy.h"
 #import "FFHealth.h"
 #import "FFLift.h"
+#import "FFOnboarder.h"
+#import "FFOnboarding.h"
 #import "FFPatcher.h"
 #import "FFPatches.h"
 #import "FFRecords.h"
@@ -34,7 +36,6 @@ static NSString *const FFLaunchControl = @"/bin/launchctl";
 static NSString *const FFIconTool = @"/usr/bin/uicache";
 static NSString *const FFMountTool = @"/sbin/mount";
 static NSString *const FFLockPath = @"/private/var/FleetFinch/lock";
-static NSString *const FFLogPath = @"/private/var/FleetFinch/cleanup.log";
 static NSString *const FFSystemServices = @"/System/Library/LaunchDaemons";
 static NSString *const FFAddedServices = @"/Library/LaunchDaemons";
 static NSString *const FFAppsFolder = @"/Applications";
@@ -250,6 +251,10 @@ static int FFRun(NSArray<NSString *> *arguments) {
   posix_spawn_file_actions_destroy(&actions);
   free(argv);
   return status;
+}
+
+int FFRunTool(NSArray<NSString *> *arguments) {
+  return FFRun(arguments);
 }
 
 static BOOL FFIsService(NSString *path) {
@@ -723,7 +728,7 @@ static NSString *FFRemoveFromList(NSString *list, NSArray<NSString *> *words,
 static NSString *const FFJournalProblem =
   @"The record of batches could not be written, so nothing was removed.";
 
-static int FFRemove(NSArray<NSString *> *words) {
+int FFRemove(NSArray<NSString *> *words) {
   FFWorkingList = FFListStock;
   if (!FFMakeSystemVolumeWritable()) {
     return FFRefuseReadOnly(FFVerbRemove);
@@ -997,7 +1002,7 @@ static void FFSettleCydia(void) {
   }
 }
 
-static int FFRemoveCydia(void) {
+int FFRemoveCydia(void) {
   FFWorkingList = FFListCydia;
   if (!FFMakeSystemVolumeWritable()) {
     return FFRefuseReadOnly(FFVerbRemove);
@@ -1096,7 +1101,11 @@ static void FFHandleRequests(void) {
         }
       }
       BOOL cydia = [request[FFListKey] isEqual:FFListCydia];
-      if ([request[FFListKey] isEqual:FFListPatches]) {
+      if ([request[FFListKey] isEqual:FFListOnboarding]) {
+        if ([verb isEqual:FFVerbRun]) {
+          FFRunOnboarding();
+        }
+      } else if ([request[FFListKey] isEqual:FFListPatches]) {
         if ([verb isEqual:FFVerbInstall]) {
           FFInstallPatches(words);
         } else if ([verb isEqual:FFVerbUndo]) {
@@ -1178,6 +1187,9 @@ static void FFAfterRestart(void) {
   FFFinish(FFVerbRestore,
            [NSString stringWithFormat:@"Put %@ back %@.", FFThings(restored + unpatched), why],
            problems);
+  FFStopOnboarding([NSString stringWithFormat:@"After the restart %@, so what had not been "
+                                              @"through a restart was put back.",
+                                              missing]);
   FFWait(FFSettle);
   if (FFReachMissing(before, FFReach()) != nil && !restarted) {
     FFSay(@"The device still cannot be reached, so it is restarting once.");
@@ -1240,8 +1252,12 @@ int FFServe(void) {
   IOPMAssertionCreateWithName(CFSTR("NoIdleSleepAssertion"), FFAssertionOn,
                               CFSTR("com.fleetfinch.app.cleanup"), &awake);
   FFSettleUnfinishedPatches();
+  BOOL onboarding = FFResumeOnboarding();
   FFHandleRequests();
   FFAfterRestart();
+  if (onboarding) {
+    FFGoOnWithOnboarding();
+  }
   FFHandleRequests();
   IOPMAssertionRelease(awake);
   close(lock);

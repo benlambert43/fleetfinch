@@ -1,0 +1,6 @@
+#!/bin/sh
+reach=/Library/LaunchDaemons/com.fleetfinch.app.reach.plist
+if [ "$1" = upgrade ] && [ -f "$reach" ] && ! launchctl list | grep -q "com\.fleetfinch\.app\.reach$"; then
+  launchctl load "$reach" >/dev/null 2>&1
+fi
+exit 0

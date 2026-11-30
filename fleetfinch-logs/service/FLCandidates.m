@@ -37,8 +37,7 @@ static NSDictionary *FLCandidate(NSString *name, NSString *kind, NSString *path,
   return row;
 }
 
-static NSDictionary *FLCandidateSection(NSString *title, NSString *note,
-                                        NSMutableArray<NSDictionary *> *rows) {
+static NSDictionary *FLCandidateSection(NSString *title, NSMutableArray<NSDictionary *> *rows) {
   [rows sortUsingComparator:^NSComparisonResult(NSDictionary *first, NSDictionary *second) {
     NSComparisonResult order = [second[@"weight"] compare:first[@"weight"]];
     return order != NSOrderedSame ? order : [first[@"title"] compare:second[@"title"]];
@@ -47,7 +46,7 @@ static NSDictionary *FLCandidateSection(NSString *title, NSString *note,
   for (NSDictionary *row in rows) {
     total += [row[@"weight"] unsignedLongLongValue];
   }
-  NSString *sized = [NSString stringWithFormat:@"%@ in all. %@", FLFormatBytes(total), note];
+  NSString *sized = [NSString stringWithFormat:@"%@ in all.", FLFormatBytes(total)];
   return FLReportSection(title, sized, rows);
 }
 
@@ -273,53 +272,28 @@ NSDictionary *FLCandidatesReport(FLReportSource source) {
                                  FLFormatDay(began),
                                  FLFormatDuration([usage[@"watched"] doubleValue]),
                                  FLFormatDuration([trace[@"seconds"] doubleValue])];
-  NSString *meaning =
-    @"A thing is listed when nothing recorded so far has used it. That is evidence, not proof: "
-    @"the lists mean more the longer the device has been in ordinary use, and a thing used "
-    @"once a month looks the same as one never used until that month has passed.";
-  NSString *left =
-    @"Left out: everything a package installed, everything the device needs to start, to be "
-    @"reached and to undo a change, and everything inside another listed thing.";
   NSUInteger starts = [source(FLStartupState)[@"starts"] unsignedIntegerValue];
   NSString *read = counting == nil
     ? @"When files were last read is not known yet, so a program that runs only in the first "
       @"minute after the device starts, before Finch Logs is running, is listed here although "
       @"the start may need it."
-    : [NSString stringWithFormat:@"Also going by which files have been read since %@, which "
-                                 @"covers every file on the system volume, and by what the "
-                                 @"device read while starting, recorded for %@. A program, "
-                                 @"library, bundle or folder with a file read is left out, so "
-                                 @"what runs before Finch Logs is running is not listed.",
+    : [NSString stringWithFormat:@"Also going by which files have been read since %@, and by "
+                                 @"what the device read while starting, recorded for %@.",
                                  FLFormatDay(counting),
                                  FLReportCount(starts, @"start", @"starts")];
   return @{
     @"title" : FLReportTitle(@"candidates"),
     @"made" : [NSDate date],
-    @"notes" : @[ counted, read, meaning, left ],
+    @"notes" : @[ counted, read ],
     @"sections" : @[
-      FLCandidateSection(@"Apps never run", @"With nothing inside them run or loaded.", apps),
-      FLCandidateSection(@"Apps that ran but were never in front",
-                         @"iOS starts some apps by itself where nobody sees them.", unseen),
-      FLCandidateSection(@"Launch services never started",
-                         @"The size is the program's, which other services may share.", idle),
-      FLCandidateSection(@"Programs never run", @"Programs that no launch service starts.",
-                         tools),
-      FLCandidateSection(@"Frameworks, bundles and libraries nothing that has run needs",
-                         @"Going by what each program links and names, never seen loaded, and "
-                         @"with no file read.",
-                         spare),
-      FLCandidateSection(@"Bundles of data nothing has read",
-                         @"These hold no program, so only the reading of their files shows "
-                         @"their use.",
-                         data),
-      FLCandidateSection(@"Folders of other files nothing has read",
-                         @"Fonts, sounds, language data and the like, outside any installed "
-                         @"thing.",
-                         folders),
-      FLCandidateSection(@"Translations nothing has read",
-                         @"Every folder of one language, added up over the whole system "
-                         @"volume.",
-                         languages),
+      FLCandidateSection(@"Apps never run", apps),
+      FLCandidateSection(@"Apps that ran but were never in front", unseen),
+      FLCandidateSection(@"Launch services never started", idle),
+      FLCandidateSection(@"Programs never run", tools),
+      FLCandidateSection(@"Frameworks, bundles and libraries nothing that has run needs", spare),
+      FLCandidateSection(@"Bundles of data nothing has read", data),
+      FLCandidateSection(@"Folders of other files nothing has read", folders),
+      FLCandidateSection(@"Translations nothing has read", languages),
     ],
   };
 }

@@ -85,28 +85,25 @@ static NSString *FLSnapshotTitle(NSString *kind) {
 
   FLSection *tail = [FLSection sectionWithTitle:nil];
   FLRow *everything = [FLRow linkWithTitle:@"Tail Every Log"
-                                    detail:@"Watch new lines from every log as they are written"
+                                    detail:nil
                                     action:^{
                                       [weak open:[[FLLogViewController alloc] initWithStream:nil]];
                                     }];
-  everything.stacked = YES;
   everything.titleColor = FLTintColor();
   [tail addRow:everything];
   [sections addObject:tail];
 
   FLSection *logs = [FLSection sectionWithTitle:@"Logs"];
   for (NSString *stream in [FLReader streams]) {
-    FLRow *row = [FLRow linkWithTitle:[FLReader streamTitle:stream]
-                               detail:[FLReader streamDescription:stream]
+    [logs addRow:[FLRow linkWithTitle:[FLReader streamTitle:stream]
+                               detail:nil
                                action:^{
                                  [weak open:[[FLLogViewController alloc] initWithStream:stream]];
-                               }];
-    row.stacked = YES;
-    [logs addRow:row];
+                               }]];
   }
-  logs.footer = logs.rows.count == 0
-    ? @"Nothing has been logged yet. The service writes here as soon as it starts."
-    : @"Open a log to read it and tail it. Each log keeps a file for every hour.";
+  if (logs.rows.count == 0) {
+    logs.footer = @"Nothing has been logged yet.";
+  }
   [sections addObject:logs];
 
   FLSection *snapshots = [FLSection sectionWithTitle:@"Snapshots"];
@@ -127,8 +124,6 @@ static NSString *FLSnapshotTitle(NSString *kind) {
     row.stacked = YES;
     [snapshots addRow:row];
   }
-  snapshots.footer = @"A snapshot is a full picture of one part of the system at one moment, "
-                     @"taken when the device starts and again each day.";
   [sections addObject:snapshots];
 
   FLSection *dumps = [FLSection sectionWithTitle:@"Dumps"];
@@ -146,17 +141,13 @@ static NSString *FLSnapshotTitle(NSString *kind) {
                                   [weak importNow];
                                 }]];
   NSDictionary *last = FLServiceStatus()[@"import"];
-  NSString *looked = @"";
   if ([last[@"at"] isKindOfClass:[NSDate class]]) {
     NSDictionary *result = last[@"result"];
-    looked = [NSString
-      stringWithFormat:@" It last looked %@ and copied %@ and read %@.", FLAgo(last[@"at"]),
+    dumps.footer = [NSString
+      stringWithFormat:@"Last looked %@, and copied %@ and read %@.", FLAgo(last[@"at"]),
                        FLCount([result[@"copied"] unsignedIntegerValue], @"new dump"),
                        FLCount([result[@"lines"] unsignedIntegerValue], @"new line")];
   }
-  dumps.footer = [@"Crash reports and other dumps the system writes are copied in every few "
-                  @"minutes, and new lines in its own log files are read into Log Files."
-    stringByAppendingString:looked];
   [sections addObject:dumps];
   return sections;
 }

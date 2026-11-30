@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 
 #import "FFCleaner.h"
+#import "FFOnboarder.h"
 #import "FFPatcher.h"
 #import "FFStayJoined.h"
 
@@ -36,9 +37,16 @@ static void FFUsage(void) {
          "  fleetfinch patches undo [NAME ...]\n"
          "                                   put back what the upgrades replaced, the last\n"
          "                                   one first\n"
+         "  fleetfinch onboarding status     the steps of the last onboarding, and what is left\n"
+         "                                   to do\n"
+         "  fleetfinch onboarding run        remove the stock apps and services and Cydia and\n"
+         "                                   install the upgrades, restarting the device after\n"
+         "                                   each, with Fleet Finch kept in front\n"
          "  fleetfinch serve                 do what the app asked for (launchd does this)\n"
-         "  fleetfinch keep-reachable        ask Wi-Fi to stay joined while the device sleeps,\n"
-         "                                   so that it still answers (launchd does this)\n"
+         "  fleetfinch keep-reachable [--for SECONDS]\n"
+         "                                   ask Wi-Fi to stay joined while the device sleeps,\n"
+         "                                   so that it still answers (launchd does this); with\n"
+         "                                   --for, only for that many seconds of awake time\n"
          "  fleetfinch version\n");
 }
 
@@ -61,11 +69,23 @@ int main(int argc, char **argv) {
       [arguments removeObjectAtIndex:0];
       return FFPatchesCommand(arguments);
     }
+    if ([verb isEqualToString:@"onboarding"]) {
+      [arguments removeObjectAtIndex:0];
+      return FFOnboardingCommand(arguments);
+    }
     if ([verb isEqualToString:@"serve"]) {
       return FFServe();
     }
     if ([verb isEqualToString:@"keep-reachable"]) {
-      return FFKeepReachable();
+      if (arguments.count == 1) {
+        return FFKeepReachable(0);
+      }
+      double seconds = arguments.count == 3 ? arguments[2].doubleValue : 0;
+      if (![arguments[1] isEqualToString:@"--for"] || seconds <= 0) {
+        FFUsage();
+        return 2;
+      }
+      return FFKeepReachable(seconds);
     }
     if ([verb isEqualToString:@"version"]) {
       NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:FFAppInfo];

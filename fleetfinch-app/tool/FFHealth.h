@@ -10,7 +10,6 @@ NSDictionary<NSString *, NSNumber *> *FFReach(void);
 NSString *FFReachMissing(NSDictionary *before, NSDictionary *now);
 NSString *FFReachSentence(NSDictionary *reach);
 NSArray<NSNumber *> *FFProcessesUnder(NSString *path);
-NSDate *FFBootTime(void);
 double FFBusyShare(unsigned seconds);
 void FFRunAboveOthers(void);
 void FFKeepInMemory(uint32_t megabytes);

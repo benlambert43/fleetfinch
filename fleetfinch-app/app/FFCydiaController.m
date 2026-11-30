@@ -102,9 +102,9 @@ NSString *FFCydiaSummary(void) {
 
 - (NSString *)caution {
   if ([[FFStore shared] listIsTested:FFListCydia]) {
-    return @"";
+    return nil;
   }
-  return [NSString stringWithFormat:@" This was tested on other devices, not on %@ with iOS %@.",
+  return [NSString stringWithFormat:@"This was tested on other devices, not on %@ with iOS %@.",
                                     FFDeviceModel(), FFSystemVersion()];
 }
 
@@ -129,12 +129,7 @@ NSString *FFCydiaSummary(void) {
   } else if ([self working]) {
     [rows addObject:[FFRow rowWithTitle:@"Working" detail:@"Waiting for the helper"]];
   }
-  NSString *about = @"Removes Cydia with its package library, its start-up service and what it "
-                    @"stored. The untether, OpenSSH, the shell and dpkg came from Cydia too. "
-                    @"They stay, and Fleet Finch keeps them itself from then on.";
-  return [FFSection sectionWithTitle:nil
-                                rows:rows
-                              footer:[about stringByAppendingString:[self caution]]];
+  return [FFSection sectionWithTitle:nil rows:rows footer:[self caution]];
 }
 
 - (FFSection *)keptSection {
@@ -213,10 +208,12 @@ NSString *FFCydiaSummary(void) {
   FFCleanupCount *total = [self status].total;
   BOOL idle = ![self working];
   if (idle && total.present > 0) {
-    NSString *message = [NSString stringWithFormat:@"The untether, OpenSSH, the shell and dpkg "
-                                                   @"stay. Cydia goes, and a copy of all but its "
-                                                   @"caches is kept so that it can be put back.%@",
-                                                   [self caution]];
+    NSString *message = @"The untether, OpenSSH, the shell and dpkg stay. Cydia goes, and a copy "
+                        @"of all but its caches is kept so that it can be put back.";
+    NSString *caution = [self caution];
+    if (caution != nil) {
+      message = [message stringByAppendingFormat:@" %@", caution];
+    }
     [rows addObject:[FFRow buttonWithTitle:@"Remove Cydia"
                                destructive:YES
                                     action:^{

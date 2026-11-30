@@ -4,7 +4,7 @@
 
 @property(nonatomic, copy) NSString *title;
 @property(nonatomic, copy) NSString *detail;
-@property(nonatomic, copy) NSString *about;
+@property(nonatomic) BOOL placeholder;
 @property(nonatomic, copy) void (^action)(void);
 @property(nonatomic) BOOL button;
 @property(nonatomic) BOOL destructive;
@@ -13,9 +13,7 @@
 @property(nonatomic) BOOL heading;
 
 + (instancetype)rowWithTitle:(NSString *)title detail:(NSString *)detail;
-+ (instancetype)rowWithTitle:(NSString *)title
-                      detail:(NSString *)detail
-                       about:(NSString *)about;
++ (instancetype)placeholderWithTitle:(NSString *)title;
 + (instancetype)rowWithTitle:(NSString *)title
                       detail:(NSString *)detail
                       action:(void (^)(void))action;

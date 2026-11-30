@@ -12,7 +12,6 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
 - (instancetype)initWithTitle:(NSString *)title
                       choices:(NSArray<NSArray *> *)choices
                       current:(NSNumber *)current
-                       footer:(NSString *)footer
                        choose:(void (^)(NSNumber *value))choose;
 
 @end
@@ -20,14 +19,12 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
 @implementation FLChoiceController {
   NSArray<NSArray *> *_choices;
   NSNumber *_current;
-  NSString *_footer;
   void (^_choose)(NSNumber *value);
 }
 
 - (instancetype)initWithTitle:(NSString *)title
                       choices:(NSArray<NSArray *> *)choices
                       current:(NSNumber *)current
-                       footer:(NSString *)footer
                        choose:(void (^)(NSNumber *value))choose {
   self = [super initGrouped:YES];
   if (self) {
@@ -35,7 +32,6 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
     self.hidesBottomBarWhenPushed = YES;
     _choices = [choices copy];
     _current = current;
-    _footer = [footer copy];
     _choose = [choose copy];
   }
   return self;
@@ -53,7 +49,6 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
     };
     [section addRow:row];
   }
-  section.footer = _footer;
   return @[ section ];
 }
 
@@ -105,8 +100,7 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
 
 - (FLRow *)choiceRow:(NSString *)title
                  key:(NSString *)key
-             choices:(NSArray<NSArray *> *)choices
-              footer:(NSString *)footer {
+             choices:(NSArray<NSArray *> *)choices {
   NSNumber *current = [FLSettings current][key];
   __weak FLSettingsController *weak = self;
   return [FLRow linkWithTitle:title
@@ -116,7 +110,6 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
                            [[FLChoiceController alloc] initWithTitle:title
                                                              choices:choices
                                                              current:current
-                                                              footer:footer
                                                               choose:^(NSNumber *value) {
                                                                 [weak save:@{key : value}];
                                                               }];
@@ -147,27 +140,20 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
                           choices:@[
                             @[ @"6 hours", @(6 * hour) ], @[ @"12 hours", @(12 * hour) ],
                             @[ @"1 day", @(day) ], @[ @"2 days", @(2 * day) ]
-                          ]
-                           footer:@"Older logs are compressed into the archive, where they "
-                                  @"take about a tenth of the room."]];
+                          ]]];
   [keeping addRow:[self choiceRow:@"Delete archives after"
                               key:FLSettingDeleteAfter
                           choices:@[
                             @[ @"3 days", @(3 * day) ], @[ @"1 week", @(7 * day) ],
                             @[ @"2 weeks", @(14 * day) ], @[ @"30 days", @(30 * day) ]
-                          ]
-                           footer:@"Archived logs older than this are deleted for good."]];
+                          ]]];
   [keeping addRow:[self choiceRow:@"Largest the store may grow"
                               key:FLSettingStoreLimit
                           choices:@[
                             @[ @"250 MB", @(250 * megabyte) ], @[ @"500 MB", @(500 * megabyte) ],
                             @[ @"1 GB", @(1024 * megabyte) ], @[ @"2 GB", @(2048 * megabyte) ],
                             @[ @"4 GB", @(4096 * megabyte) ]
-                          ]
-                           footer:@"If the logs and archives together pass this size, the "
-                                  @"oldest files are deleted first."]];
-  keeping.footer = @"Logs older than a day are archived and archives older than a week are "
-                   @"deleted, unless you choose otherwise here.";
+                          ]]];
   [sections addObject:keeping];
 
   FLSection *pace = [FLSection sectionWithTitle:@"How Often to Look"];
@@ -176,41 +162,32 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
                        choices:@[
                          @[ @"Every 10 seconds", @10 ], @[ @"Every 30 seconds", @30 ],
                          @[ @"Every minute", @60 ], @[ @"Every 5 minutes", @300 ]
-                       ]
-                        footer:@"How often one line of resource use is written."]];
+                       ]]];
   [pace addRow:[self choiceRow:@"Processes and services"
                            key:FLSettingProcessInterval
                        choices:@[
                          @[ @"Every 2 seconds", @2 ], @[ @"Every 5 seconds", @5 ],
                          @[ @"Every 15 seconds", @15 ], @[ @"Every minute", @60 ]
-                       ]
-                        footer:@"Processes are followed as the kernel reports them. This is "
-                               @"how often that record is checked against the process table "
-                               @"and launchd's services are compared."]];
+                       ]]];
   [pace addRow:[self choiceRow:@"Dumps and log files"
                            key:FLSettingImportInterval
                        choices:@[
                          @[ @"Every minute", @60 ], @[ @"Every 5 minutes", @300 ],
                          @[ @"Every 15 minutes", @900 ], @[ @"Every hour", @(hour) ]
-                       ]
-                        footer:@"How often new crash reports and dumps are copied in."]];
+                       ]]];
   [pace addRow:[self choiceRow:@"Tracing calls and files"
                            key:FLSettingTraceInterval
                        choices:@[
                          @[ @"Never", @0 ], @[ @"Every 15 minutes", @900 ],
                          @[ @"Every 30 minutes", @1800 ], @[ @"Every hour", @(hour) ],
                          @[ @"Every 6 hours", @(6 * hour) ]
-                       ]
-                        footer:@"Each time, for 20 seconds, every system call, kernel trap and "
-                               @"file lookup is recorded, and each program's connections to "
-                               @"other programs are read."]];
+                       ]]];
   [pace addRow:[self choiceRow:@"Full snapshots"
                            key:FLSettingSnapshotInterval
                        choices:@[
                          @[ @"Every 6 hours", @(6 * hour) ], @[ @"Every 12 hours", @(12 * hour) ],
                          @[ @"Every day", @(day) ], @[ @"Every week", @(7 * day) ]
-                       ]
-                        footer:@"A snapshot is always taken when the device starts."]];
+                       ]]];
   [sections addObject:pace];
 
   FLSection *record = [FLSection sectionWithTitle:@"What to Record"];
@@ -230,7 +207,6 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
     row.accessory = toggle;
     [record addRow:row];
   }
-  record.footer = @"Everything is recorded unless you turn it off. Changes take effect at once.";
   [sections addObject:record];
 
   FLSection *about = [FLSection sectionWithTitle:@"About"];

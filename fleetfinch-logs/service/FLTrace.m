@@ -822,8 +822,7 @@ static NSString *FLProgramAt(NSArray<NSString *> *programs, NSString *place) {
 static NSString *FLTraced(NSDictionary *ledger) {
   NSDate *began = [ledger[@"began"] isKindOfClass:[NSDate class]] ? ledger[@"began"] : nil;
   if (began == nil) {
-    return @"Nothing has been traced yet. finchlog trace records for 20 seconds, and the "
-           @"service does the same at regular times unless that is switched off.";
+    return @"Nothing has been traced yet.";
   }
   unsigned long long lost = [ledger[@"lost"] unsignedLongLongValue];
   NSString *missed = lost == 0
@@ -959,18 +958,12 @@ NSDictionary *FLCallsReport(FLReportSource source) {
   [perProgram sortUsingComparator:FLHeaviest()];
   [perCall sortUsingComparator:FLHeaviest()];
   [refused sortUsingComparator:FLHeaviest()];
-  NSString *meaning =
-    @"A system call is a request a program makes of the kernel, and a kernel trap is the older "
-    @"Mach kind of the same. What a program calls inside its own libraries cannot be seen from "
-    @"outside it; these are the calls that cross into the kernel.";
   return @{
     @"title" : FLReportTitle(@"calls"),
     @"made" : [NSDate date],
-    @"notes" : @[ FLTraced(ledger), meaning ],
+    @"notes" : @[ FLTraced(ledger) ],
     @"sections" : @[
-      FLReportSection(@"Calls the kernel refused as not supported",
-                      @"A program that still asks for something this kernel does not do.",
-                      refused),
+      FLReportSection(@"Calls the kernel refused as not supported", nil, refused),
       FLReportSection(@"Programs, and the calls each made", nil, perProgram),
       FLReportSection(@"System calls, and how many programs made them", nil, perCall),
       FLReportSection(@"System calls nothing made while tracing",
@@ -1054,27 +1047,15 @@ NSDictionary *FLFilesReport(FLReportSource source) {
     }
   }
   [untouched sortUsingComparator:FLHeaviest()];
-  NSString *meaning =
-    @"Each file a program reaches is counted under the installed thing it is inside, or under "
-    @"its folder when it is inside none. Opened means an open or a start that worked; looked at "
-    @"means the path was only checked. Finch Logs' own reading is left out.";
-  NSString *limits =
-    @"The kernel's record keeps the last 92 characters of a path, so longer ones can only be "
-    @"placed when a folder in them has a name no other installed thing has.";
   return @{
     @"title" : FLReportTitle(@"opened"),
     @"made" : [NSDate date],
-    @"notes" : @[ FLTraced(ledger), meaning, limits ],
+    @"notes" : @[ FLTraced(ledger) ],
     @"sections" : @[
       FLReportSection(@"Had files opened", nil, opened),
       FLReportSection(@"Only looked at", nil, looked),
       FLReportSection(@"Could not be placed", nil, unplaced),
-      FLReportSection(@"Installed and not touched while tracing",
-                      @"Apps, frameworks, bundles and programs on the system volume in which no "
-                      @"traced program reached a file, largest first. Tracing only runs part of "
-                      @"the time, so this shows what is not in everyday use, not what is never "
-                      @"used.",
-                      untouched),
+      FLReportSection(@"Installed and not touched while tracing", nil, untouched),
     ],
   };
 }
@@ -1144,18 +1125,10 @@ NSDictionary *FLTalksReport(FLReportSource source) {
   }
   [reaching sortUsingComparator:FLHeaviest()];
   [reachedBy sortUsingComparator:FLHeaviest()];
-  NSString *meaning =
-    @"A program holds a connection to another when it has the right to send messages to a "
-    @"port the other receives on. That is how apps and services talk to each other, so the "
-    @"second list shows who would notice if a service were gone. launchd receives for every "
-    @"service that has not started yet.";
-  NSString *limits =
-    @"This is read from each program's table of ports at the end of every trace, so it shows "
-    @"who was connected at those moments, not each message that was sent.";
   return @{
     @"title" : FLReportTitle(@"talks"),
     @"made" : [NSDate date],
-    @"notes" : @[ FLTraced(ledger), meaning, limits ],
+    @"notes" : @[ FLTraced(ledger) ],
     @"sections" : @[
       FLReportSection(@"Programs others hold connections to", nil, reachedBy),
       FLReportSection(@"Programs, and what each holds connections to", nil, reaching),

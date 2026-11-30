@@ -77,6 +77,7 @@ static void FFReadSystem(FFDependencyList *list, NSDictionary *read,
     item.plist = FFText(each[@"plist"]);
     item.key = FFText(each[@"key"]);
     item.file = FFText(each[@"file"]);
+    item.upgrade = FFText(each[@"upgrade"]);
     item.needs = @[];
     item.parts = named(each[@"users"]);
     [items addObject:item];

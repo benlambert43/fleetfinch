@@ -257,13 +257,11 @@ static NSString *FLSentence(NSString *text) {
       row.monospace = YES;
     }
   }
-  about.footer = @"Touch and hold a row to copy it.";
 
   FLSection *depends = [FLSection sectionWithTitle:@"What It Needs and What Needs It"];
   FLDependencyIndex *index = [FLInventoryController index];
   if (index == nil) {
-    depends.footer = @"What depends on what has not been worked out yet. The service does "
-                     @"that each time it lists what is installed.";
+    depends.footer = @"What depends on what has not been worked out yet.";
     return @[ about, depends ];
   }
   __weak FLInventoryItemController *weak = self;
@@ -288,12 +286,9 @@ static NSString *FLSentence(NSString *text) {
                                                      monospace:nil]];
                                   }]];
   }
-  depends.footer = depends.rows.count == 0
-    ? @"Nothing was found that this needs, or that needs it."
-    : @"It cannot load without what it links. What it opens by name, and the services it "
-      @"names, are found among its own strings, so a name it puts together while running "
-      @"is not seen. Needed by Nothing Else lists what no other program, plug-in or library "
-      @"that was found would need if this were gone.";
+  if (depends.rows.count == 0) {
+    depends.footer = @"Nothing was found that this needs, or that needs it.";
+  }
   return @[ about, depends ];
 }
 

@@ -43,7 +43,6 @@
       row.monospace = YES;
     }
   }
-  section.footer = @"Touch and hold a row to copy it.";
   return @[ section ];
 }
 

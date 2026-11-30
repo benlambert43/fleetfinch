@@ -19,6 +19,14 @@ UIColor *FFWarningColor(void) {
   return FFHex(0xa3291a);
 }
 
+UIColor *FFBlueColor(void) {
+  return FFHex(0x007aff);
+}
+
+UIColor *FFDeepBlueColor(void) {
+  return FFHex(0x0062cc);
+}
+
 static void FFStroke(UIBezierPath *path) {
   path.lineWidth = 2;
   path.lineCapStyle = kCGLineCapRound;

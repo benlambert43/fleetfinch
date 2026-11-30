@@ -20,8 +20,6 @@
 			<string>app</string>
 			<key>title</key>
 			<string>Cydia</string>
-			<key>about</key>
-			<string>The Cydia app and its translations.</string>
 			<key>paths</key>
 			<array>
 				<string>/Applications/Cydia.app</string>
@@ -32,8 +30,6 @@
 			<string>startup</string>
 			<key>title</key>
 			<string>Start-Up Service and Helpers</string>
-			<key>about</key>
-			<string>The service that ran a script of Cydia at every start, to write its record of the device again and to install any package left in a folder for it, and the helpers Cydia used to act as root.</string>
 			<key>paths</key>
 			<array>
 				<string>/Library/LaunchDaemons/com.saurik.Cydia.Startup.plist</string>
@@ -45,8 +41,6 @@
 			<string>apt</string>
 			<key>title</key>
 			<string>APT and GnuPG</string>
-			<key>about</key>
-			<string>The library Cydia used to find and download packages, its list of sources and their keys, the tool that checked their signatures, and the icons of the BigBoss source. dpkg, which installs a package, stays.</string>
 			<key>paths</key>
 			<array>
 				<string>/usr/lib/libapt-pkg.dylib</string>
@@ -73,8 +67,6 @@
 			<string>patch</string>
 			<key>title</key>
 			<string>Installer Patch</string>
-			<key>about</key>
-			<string>A library Cydia installs for the app installer of iOS, which nothing on this device loads, and the signing tool that only it needed.</string>
 			<key>paths</key>
 			<array>
 				<string>/Library/MobileSubstrate</string>
@@ -87,8 +79,6 @@
 			<string>development</string>
 			<key>title</key>
 			<string>Development Files</string>
-			<key>about</key>
-			<string>Header files and link libraries that came with the packages. They are for building software, and the device has no compiler.</string>
 			<key>paths</key>
 			<array>
 				<string>/usr/include</string>
@@ -105,8 +95,6 @@
 			<string>storage</string>
 			<key>title</key>
 			<string>Settings and Records</string>
-			<key>about</key>
-			<string>What Cydia kept about its sources and packages, its settings, and two markers it left on the system volume.</string>
 			<key>paths</key>
 			<array>
 				<string>/private/var/mobile/Library/Cydia</string>
@@ -122,8 +110,6 @@
 			<string>caches</string>
 			<key>title</key>
 			<string>Caches and Logs</string>
-			<key>about</key>
-			<string>The package lists Cydia downloaded, its page cache and its logs. They are deleted without a copy, because Cydia downloads them again when it is opened.</string>
 			<key>paths</key>
 			<array>
 				<string>/private/var/mobile/Library/Caches/com.saurik.Cydia</string>
@@ -144,8 +130,6 @@
 			<string>untether</string>
 			<key>title</key>
 			<string>iocaste untether</string>
-			<key>about</key>
-			<string>What starts the jailbreak again at every restart: the programs iOS is made to run, the files they read, and the tool that then loads the added launch services. Without any one of them the device starts without root access and cannot be reached over SSH.</string>
 			<key>packages</key>
 			<array>
 				<string>com.staturnz.iocaste</string>
@@ -177,8 +161,6 @@
 			<string>ssh</string>
 			<key>title</key>
 			<string>OpenSSH</string>
-			<key>about</key>
-			<string>The SSH service, its launch service, its settings and host keys, the SSH tools, and the OpenSSL library they are built on.</string>
 			<key>packages</key>
 			<array>
 				<string>openssh</string>
@@ -224,8 +206,6 @@
 			<string>shell</string>
 			<key>title</key>
 			<string>Shell and Commands</string>
-			<key>about</key>
-			<string>The shell an SSH session starts, the commands Fleet Finch and its installers run in it, and the libraries they load.</string>
 			<key>packages</key>
 			<array>
 				<string>bash</string>
@@ -402,8 +382,6 @@
 			<string>packages</string>
 			<key>title</key>
 			<string>Package Tool</string>
-			<key>about</key>
-			<string>dpkg, which installs Fleet Finch and Finch Logs, the archive tools it runs, and its record of what is installed.</string>
 			<key>packages</key>
 			<array>
 				<string>dpkg</string>

@@ -2,6 +2,7 @@
 
 #import "FFCleanup.h"
 #import "FFDependencies.h"
+#import "FFOnboarding.h"
 #import "FFPatches.h"
 
 extern NSString *const FFStoreChanged;
@@ -29,8 +30,8 @@ extern NSString *const FFStoreChanged;
 @property(nonatomic, readonly) NSDate *liftedAt;
 @property(nonatomic, readonly) NSArray<FFLiftedComponent *> *components;
 @property(nonatomic, readonly) FFDependencyList *dependencies;
-@property(nonatomic, readonly) NSString *build;
 @property(nonatomic, readonly) NSArray<FFPatch *> *patches;
+@property(nonatomic, readonly) NSDictionary *onboarding;
 
 + (instancetype)shared;
 - (NSArray<FFCleanupGroup *> *)groupsOfList:(NSString *)list;

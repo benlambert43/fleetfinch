@@ -11,6 +11,8 @@
 #import <sys/time.h>
 #import <unistd.h>
 
+#import "FFCleanup.h"
+
 extern int proc_listpids(uint32_t type, uint32_t typeinfo, void *buffer, int size);
 extern int proc_pidpath(int pid, void *buffer, uint32_t size);
 extern int memorystatus_control(uint32_t command, int32_t pid, uint32_t flags, void *buffer,
@@ -217,14 +219,4 @@ NSString *FFReachSentence(NSDictionary *reach) {
                                     [reach[FFReachShell] boolValue] ? @"answering"
                                                                     : @"not answering",
                                     [reach[FFReachCalm] boolValue] ? @"calm" : @"full"];
-}
-
-NSDate *FFBootTime(void) {
-  struct timeval boot;
-  size_t size = sizeof(boot);
-  int name[2] = {CTL_KERN, KERN_BOOTTIME};
-  if (sysctl(name, 2, &boot, &size, NULL, 0) != 0 || boot.tv_sec == 0) {
-    return nil;
-  }
-  return [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)boot.tv_sec + boot.tv_usec / 1e6];
 }

@@ -3,7 +3,6 @@
 #import "FLInventoryController.h"
 #import "FLReportController.h"
 #import "FLReader.h"
-#import "FLSettings.h"
 #import "FLStatus.h"
 #import "FLTheme.h"
 #import "FLUsageController.h"
@@ -143,27 +142,20 @@ static const NSTimeInterval FLFreshFor = 20;
                              pushViewController:[FLInventoryController new]
                                        animated:YES];
                          }]];
-  installed.footer = @"Every app, service, framework, plug-in, program and library on the "
-                     @"device, with its size and what it offers, and where the system volume's "
-                     @"space goes.";
   [sections addObject:installed];
 
   FLSection *observed = [FLSection sectionWithTitle:@"What Was Observed"];
   for (NSArray<NSString *> *kind in [FLReportController kinds]) {
-    FLRow *row = [FLRow linkWithTitle:kind[1]
-                               detail:kind[2]
-                               action:^{
-                                 [owner.navigationController
-                                   pushViewController:[[FLReportController alloc]
-                                                        initWithKind:kind[0]
-                                                               title:kind[1]]
-                                             animated:YES];
-                               }];
-    row.stacked = YES;
-    [observed addRow:row];
+    [observed addRow:[FLRow linkWithTitle:kind[1]
+                                   detail:nil
+                                   action:^{
+                                     [owner.navigationController
+                                       pushViewController:[[FLReportController alloc]
+                                                            initWithKind:kind[0]
+                                                                   title:kind[1]]
+                                                 animated:YES];
+                                   }]];
   }
-  observed.footer = @"What the service has gathered about how each part of the system behaves, "
-                    @"and the parts of iOS that have been set aside.";
   [sections addObject:observed];
 
   NSDictionary *resources = [self resourcesFrom:status];
@@ -228,13 +220,6 @@ static const NSTimeInterval FLFreshFor = 20;
                                           @([result[@"deleted"] integerValue] +
                                             [result[@"trimmed"] integerValue])]];
   }
-  NSDictionary *settings = [FLSettings current];
-  store.footer = [NSString
-    stringWithFormat:@"Logs older than %@ are compressed into the archive, and archives older "
-                     @"than %@ are deleted. The store may grow to %@.",
-                     FLFormatDuration([settings[FLSettingArchiveAfter] doubleValue]),
-                     FLFormatDuration([settings[FLSettingDeleteAfter] doubleValue]),
-                     FLFormatBytes((uint64_t)[settings[FLSettingStoreLimit] doubleValue])];
   [sections addObject:store];
 
   NSDictionary *counts = status[@"counts"];
@@ -263,8 +248,6 @@ static const NSTimeInterval FLFreshFor = 20;
                                         saying:@"The service is archiving old logs and deleting "
                                                @"old archives now."];
                                   }]];
-  actions.footer = @"Snapshots are taken when the device starts and once a day. The store is "
-                   @"tidied every hour.";
   [sections addObject:actions];
   return sections;
 }

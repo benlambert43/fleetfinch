@@ -75,11 +75,8 @@ static const NSUInteger FLTextLimit = 600 * 1024;
     }
   }
   if (odd * 20 > sample) {
-    return [NSString
-      stringWithFormat:@"This dump is not text, so it cannot be shown here (%@).\n\nIt is "
-                       @"kept as it was written and is included when the logs are exported "
-                       @"with “finchlog dump” or imported by FleetFinch on a computer.",
-                       FLFormatBytes(size)];
+    return [NSString stringWithFormat:@"This dump is not text, so it cannot be shown here (%@).",
+                                      FLFormatBytes(size)];
   }
   BOOL cut = data.length > FLTextLimit;
   NSString *text = FLStringFromData(cut ? [data subdataWithRange:NSMakeRange(0, FLTextLimit)]

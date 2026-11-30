@@ -1,5 +1,7 @@
 #!/bin/sh
-for name in helper reach; do
-  launchctl unload /Library/LaunchDaemons/com.fleetfinch.app.$name.plist >/dev/null 2>&1
-done
+launchctl unload /Library/LaunchDaemons/com.fleetfinch.app.helper.plist >/dev/null 2>&1
+case "$1" in
+  upgrade | failed-upgrade) ;;
+  *) launchctl unload /Library/LaunchDaemons/com.fleetfinch.app.reach.plist >/dev/null 2>&1 ;;
+esac
 exit 0

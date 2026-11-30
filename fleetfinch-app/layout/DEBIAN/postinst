@@ -2,11 +2,24 @@
 requests=/private/var/mobile/Library/FleetFinch/Requests
 mkdir -p "$requests"
 chown -R mobile:mobile /private/var/mobile/Library/FleetFinch
-for name in helper reach; do
-  service=/Library/LaunchDaemons/com.fleetfinch.app.$name.plist
-  launchctl unload "$service" >/dev/null 2>&1
-  if ! launchctl load "$service"; then
-    echo "Fleet Finch is installed, but its $name service did not load. It will when the device next restarts."
-  fi
+
+helper=/Library/LaunchDaemons/com.fleetfinch.app.helper.plist
+launchctl unload "$helper" >/dev/null 2>&1
+if ! launchctl load "$helper"; then
+  echo "Fleet Finch is installed, but its helper service did not load. It will when the device next restarts."
+fi
+
+reach=/Library/LaunchDaemons/com.fleetfinch.app.reach.plist
+held=$(mktemp)
+/usr/bin/fleetfinch keep-reachable --for 20 </dev/null >"$held" 2>/dev/null &
+waited=0
+while [ ! -s "$held" ] && [ $waited -lt 50 ]; do
+  sleep 0.2
+  waited=$((waited + 1))
 done
+rm -f "$held"
+launchctl unload "$reach" >/dev/null 2>&1
+if ! launchctl load "$reach"; then
+  echo "Fleet Finch is installed, but its reach service did not load. It will when the device next restarts."
+fi
 exit 0

@@ -22,7 +22,7 @@ fleetfinch_INSTALL_PATH = /usr/bin
 APPLICATION_NAME = FleetFinch
 FleetFinch_FILES = $(wildcard app/*.m) $(wildcard shared/*.m)
 FleetFinch_CFLAGS = -fobjc-arc -Iapp -Ishared
-FleetFinch_FRAMEWORKS = UIKit Foundation CoreGraphics
+FleetFinch_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore
 FleetFinch_RESOURCE_DIRS = app/Resources
 FleetFinch_CODESIGN_FLAGS = -Sapp/entitlements.plist
 

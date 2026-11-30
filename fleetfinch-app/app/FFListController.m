@@ -15,23 +15,22 @@ static const CGFloat FFActivityTextShrink = 0.75;
 @implementation FFRow
 
 + (instancetype)rowWithTitle:(NSString *)title detail:(NSString *)detail {
-  return [self rowWithTitle:title detail:detail about:nil];
-}
-
-+ (instancetype)rowWithTitle:(NSString *)title
-                      detail:(NSString *)detail
-                       about:(NSString *)about {
   FFRow *row = [self new];
   row.title = title;
   row.detail = detail;
-  row.about = about;
+  return row;
+}
+
++ (instancetype)placeholderWithTitle:(NSString *)title {
+  FFRow *row = [self rowWithTitle:title detail:nil];
+  row.placeholder = YES;
   return row;
 }
 
 + (instancetype)rowWithTitle:(NSString *)title
                       detail:(NSString *)detail
                       action:(void (^)(void))action {
-  FFRow *row = [self rowWithTitle:title detail:detail about:nil];
+  FFRow *row = [self rowWithTitle:title detail:detail];
   row.action = action;
   return row;
 }
@@ -247,7 +246,7 @@ static BOOL FFSameLayout(NSArray<FFSection *> *old, NSArray<FFSection *> *sectio
   }
   cell.textLabel.text = row.title;
   cell.detailTextLabel.text = row.detail;
-  BOOL acts = row.about != nil || row.action != nil;
+  BOOL acts = row.placeholder || row.action != nil;
   UIColor *ink = row.destructive ? FFWarningColor() : FFTintColor();
   cell.textLabel.textColor = row.button ? ink : [UIColor blackColor];
   cell.accessoryType = acts && !row.button ? UITableViewCellAccessoryDisclosureIndicator
@@ -292,7 +291,7 @@ static BOOL FFSameLayout(NSArray<FFSection *> *old, NSArray<FFSection *> *sectio
 - (NSIndexPath *)tableView:(UITableView *)tableView
   willSelectRowAtIndexPath:(NSIndexPath *)indexPath {
   FFRow *row = [self rowAtIndexPath:indexPath];
-  return row.about != nil || row.action != nil ? indexPath : nil;
+  return row.placeholder || row.action != nil ? indexPath : nil;
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -302,8 +301,7 @@ static BOOL FFSameLayout(NSArray<FFSection *> *old, NSArray<FFSection *> *sectio
     row.action();
     return;
   }
-  FFPlaceholderController *placeholder =
-    [[FFPlaceholderController alloc] initWithTitle:row.title about:row.about];
+  FFPlaceholderController *placeholder = [[FFPlaceholderController alloc] initWithTitle:row.title];
   [self.navigationController pushViewController:placeholder animated:YES];
 }
 

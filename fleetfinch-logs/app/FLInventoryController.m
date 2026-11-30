@@ -106,9 +106,7 @@
                                     [weak listAgain];
                                   }]];
   if (inventory == nil) {
-    actions.footer = @"The service has not listed what is installed yet. It does so within a "
-                     @"few minutes of starting, and needs about a minute and a half with the "
-                     @"device awake.";
+    actions.footer = @"The service has not listed what is installed yet.";
     return @[ actions ];
   }
 
@@ -126,9 +124,6 @@
                                   [weak open:key title:title];
                                 }]];
   }
-  kinds.footer = @"A size is the space on the volume that removing the thing would free. Each "
-                 @"kind's size leaves out what is nested inside its folders and counted under "
-                 @"another kind.";
 
   FLSection *storage = [FLSection sectionWithTitle:@"System Volume"];
   NSDictionary *volume = inventory[@"volume"];
@@ -157,17 +152,11 @@
           detail:[NSString stringWithFormat:@"%@ libraries in %@", cache[@"libraries"],
                                             FLFormatBytes(whole)]];
   }
-  storage.footer = @"Other files belong to none of the kinds above: fonts, sounds, language "
-                   @"data and the shared library cache, one file that holds most of the "
-                   @"system's libraries. The rest of the volume is the file system's own "
-                   @"records.";
 
   NSDate *gathered = inventory[@"gathered"];
   if ([gathered isKindOfClass:[NSDate class]]) {
     actions.footer = [NSString
-      stringWithFormat:@"Listed %@ (%@) in %@. The service lists everything again once a day, "
-                       @"and when something is installed or removed.",
-                       FLFormatDay(gathered), FLAgo(gathered),
+      stringWithFormat:@"Listed %@ (%@) in %@.", FLFormatDay(gathered), FLAgo(gathered),
                        FLFormatDuration([inventory[@"took"] doubleValue])];
   }
   return @[ kinds, storage, actions ];

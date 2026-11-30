@@ -2,6 +2,7 @@
 
 #import "FFAppsController.h"
 #import "FFHomeController.h"
+#import "FFOnboardingController.h"
 #import "FFSettingsController.h"
 #import "FFStore.h"
 #import "FFTheme.h"
@@ -32,8 +33,20 @@
   ];
   self.window.rootViewController = tabs;
   [self.window makeKeyAndVisible];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(storeChanged)
+                                               name:FFStoreChanged
+                                             object:nil];
+  NSDictionary *onboarding = FFReadOnboarding();
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [FFOnboardingController showIfLive:onboarding];
+  });
   [[FFStore shared] refresh];
   return YES;
+}
+
+- (void)storeChanged {
+  [FFOnboardingController showIfLive:[FFStore shared].onboarding];
 }
 
 @end

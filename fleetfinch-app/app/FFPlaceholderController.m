@@ -1,14 +1,11 @@
 #import "FFPlaceholderController.h"
 
-@implementation FFPlaceholderController {
-  NSString *_about;
-}
+@implementation FFPlaceholderController
 
-- (instancetype)initWithTitle:(NSString *)title about:(NSString *)about {
+- (instancetype)initWithTitle:(NSString *)title {
   self = [super init];
   if (self) {
     self.title = title;
-    _about = [about copy];
   }
   return self;
 }
@@ -17,7 +14,7 @@
   return @[
     [FFSection sectionWithTitle:nil
                            rows:@[ [FFRow rowWithTitle:@"Status" detail:@"Coming soon"] ]
-                         footer:_about],
+                         footer:nil],
   ];
 }
 

@@ -16,6 +16,7 @@ NSString *const FFRemovedFolder = @"/private/var/FleetFinch/Removed";
 NSString *const FFBatchFolder = @"/private/var/FleetFinch/Batches";
 NSString *const FFJournalPath = @"/private/var/FleetFinch/cleanup.plist";
 NSString *const FFProgressPath = @"/private/var/FleetFinch/progress.plist";
+NSString *const FFLogPath = @"/private/var/FleetFinch/cleanup.log";
 NSString *const FFRequestFolder = @"/private/var/mobile/Library/FleetFinch/Requests";
 NSString *const FFCleanupChanged = @"com.fleetfinch.app.cleanup.changed";
 NSString *const FFVerbRemove = @"remove";
@@ -98,7 +99,6 @@ static NSArray<FFCleanupGroup *> *FFReadGroups(NSString *list) {
     FFCleanupGroup *group = [FFCleanupGroup new];
     group.identifier = each[@"id"];
     group.title = [each[@"title"] isKindOfClass:[NSString class]] ? each[@"title"] : each[@"id"];
-    group.about = [each[@"about"] isKindOfClass:[NSString class]] ? each[@"about"] : @"";
     group.paths = FFPathsIn(each[@"paths"]);
     group.list = list;
     NSNumber *discard = each[@"discard"];
@@ -138,7 +138,6 @@ NSArray<FFLiftedComponent *> *FFLiftedComponents(void) {
       component.identifier = each[@"id"];
       component.title =
         [each[@"title"] isKindOfClass:[NSString class]] ? each[@"title"] : each[@"id"];
-      component.about = [each[@"about"] isKindOfClass:[NSString class]] ? each[@"about"] : @"";
       component.packages = FFWordsIn(each[@"packages"]);
       component.paths = FFPathsIn(each[@"paths"]);
       component.changing = FFPathsIn(each[@"changing"]);
@@ -309,6 +308,16 @@ NSString *FFSystemVersion(void) {
     system = [product isKindOfClass:[NSString class]] ? [product copy] : @"";
   });
   return system;
+}
+
+NSDate *FFBootTime(void) {
+  struct timeval boot;
+  size_t size = sizeof(boot);
+  int name[2] = {CTL_KERN, KERN_BOOTTIME};
+  if (sysctl(name, 2, &boot, &size, NULL, 0) != 0 || boot.tv_sec == 0) {
+    return nil;
+  }
+  return [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)boot.tv_sec + boot.tv_usec / 1e6];
 }
 
 BOOL FFListIsTested(NSString *list) {
