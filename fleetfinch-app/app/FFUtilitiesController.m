@@ -41,6 +41,15 @@
                                  }],
                   ]
                 footer:nil],
+    [FFSection sectionWithTitle:@"Patches"
+                           rows:@[
+                             [FFRow rowWithTitle:@"Apply patches"
+                                          detail:nil
+                                           about:@"Applies the patches Fleet Finch has for the "
+                                                 @"software on this device, such as its "
+                                                 @"certificates and Safari."],
+                           ]
+                         footer:nil],
   ];
 }
 
