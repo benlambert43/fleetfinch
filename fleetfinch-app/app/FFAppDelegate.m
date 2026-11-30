@@ -3,6 +3,7 @@
 #import "FFAppsController.h"
 #import "FFHomeController.h"
 #import "FFOnboardingController.h"
+#import "FFOnboardingGate.h"
 #import "FFSettingsController.h"
 #import "FFStore.h"
 #import "FFTheme.h"
@@ -33,6 +34,7 @@
   ];
   self.window.rootViewController = tabs;
   [self.window makeKeyAndVisible];
+  [FFOnboardingGate coverRoot:tabs];
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(storeChanged)
                                                name:FFStoreChanged
