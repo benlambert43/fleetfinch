@@ -16,6 +16,8 @@ import {
   installSteps,
   installSummary,
   listSteps,
+  type OwnAppId,
+  ownAppNames,
   removeSteps,
   systemVolume,
 } from "@/deviceApps.ts";
@@ -50,6 +52,7 @@ import {
   sshFailed,
 } from "@/main/devices.ts";
 import { logAppError, openLogGroup } from "@/main/logs.ts";
+import { findOwnAppBuild } from "@/main/ownApps.ts";
 import {
   awake,
   hasSsh,
@@ -59,6 +62,7 @@ import {
   withPriority,
 } from "@/main/ssh.ts";
 import { type ActivityTask, openTask } from "@/main/tasks.ts";
+import { compareVersions } from "@/versions.ts";
 
 const listTimeoutMs = 90_000;
 const checkTimeoutMs = 3 * 60_000;
@@ -440,6 +444,20 @@ async function check(
   };
 }
 
+function installMessage(deb: DebFile, previous: string | null): string {
+  const { name, version } = deb;
+  if (previous === null) {
+    return `Installing ${name} ${version}`;
+  }
+  const order = compareVersions(version, previous);
+  if (order === 0) {
+    return `Reinstalling ${name} ${version}`;
+  }
+  return order > 0
+    ? `Updating ${name} from ${previous} to ${version}`
+    : `Replacing ${name} ${previous} with the older ${version}`;
+}
+
 async function install(
   device: Device,
   file: string,
@@ -459,7 +477,7 @@ async function install(
   const copied = { left: true };
   try {
     const { previous, refresh } = await check(device, deb, remote, task);
-    task.step("install", `Installing ${deb.name} ${deb.version}`);
+    task.step("install", installMessage(deb, previous));
     const change = `dpkg --force-confdef --force-confold -i ${remote}`;
     const result = await runAsRoot(
       address,
@@ -622,6 +640,35 @@ async function remove(
   };
 }
 
+async function runInstall(
+  device: Device,
+  file: string,
+  expected: string | null,
+  title: string,
+): Promise<DevicePackageInstall> {
+  const { address } = device;
+  if (active.has(address)) {
+    return failure(busy);
+  }
+  active.add(address);
+  const task = openTask(
+    deviceAppsTaskId(address),
+    title,
+    taskSteps(installSteps),
+  );
+  try {
+    const result = await withPriority(() =>
+      awake(address, () => install(device, file, expected, task)),
+    );
+    task.finish("done", sentence(`${installSummary(result)}.`, result.warning));
+    return result;
+  } catch (error) {
+    return taskFailure(task, error);
+  } finally {
+    active.delete(address);
+  }
+}
+
 export async function installDevicePackage(
   window: BrowserWindow,
   address: string,
@@ -649,26 +696,38 @@ export async function installDevicePackage(
     return { state: "canceled" };
   }
   lastFolder = path.dirname(file);
+  return runInstall(
+    device,
+    file,
+    expected,
+    `Install ${path.basename(file)} on ${displayName(device)}`,
+  );
+}
+
+export async function installOwnApp(
+  address: string,
+  id: OwnAppId,
+): Promise<DevicePackageInstall> {
+  const device = await savedDevice(address);
+  if (device === null) {
+    return failure(unknownDevice);
+  }
   if (active.has(address)) {
     return failure(busy);
   }
-  active.add(address);
-  const task = openTask(
-    deviceAppsTaskId(address),
-    `Install ${path.basename(file)} on ${displayName(device)}`,
-    taskSteps(installSteps),
-  );
-  try {
-    const result = await withPriority(() =>
-      awake(address, () => install(device, file, expected, task)),
-    );
-    task.finish("done", sentence(`${installSummary(result)}.`, result.warning));
-    return result;
-  } catch (error) {
-    return taskFailure(task, error);
-  } finally {
-    active.delete(address);
+  if (!(await hasSsh())) {
+    return failure(noSsh);
   }
+  const build = await findOwnAppBuild(id);
+  if (build.state === "failed") {
+    return failure(build.message);
+  }
+  return runInstall(
+    device,
+    build.file,
+    id,
+    `Install ${ownAppNames[id]} ${build.version} on ${displayName(device)}`,
+  );
 }
 
 export async function removeDevicePackage(

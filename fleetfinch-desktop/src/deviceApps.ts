@@ -96,6 +96,19 @@ export type DevicePackageInstall =
   | { state: "canceled" }
   | { state: "failed"; message: string; output: string };
 
+export const ownAppIds = ["com.fleetfinch.logs", "com.fleetfinch.app"] as const;
+
+export type OwnAppId = (typeof ownAppIds)[number];
+
+export const ownAppNames: Record<OwnAppId, string> = {
+  "com.fleetfinch.logs": "Finch Logs",
+  "com.fleetfinch.app": "Fleet Finch",
+};
+
+export type OwnAppBuild = { id: OwnAppId } & (
+  { state: "built"; version: string } | { state: "missing" | "unavailable" }
+);
+
 export type DevicePackageRemoval =
   | { state: "removed"; id: string; name: string; warning: string | null }
   | { state: "failed"; message: string; output: string };

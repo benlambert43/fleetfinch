@@ -5,6 +5,7 @@ import {
   type DevicePackageInstall,
   type DevicePackageRemoval,
   installSummary,
+  type OwnAppId,
 } from "@/deviceApps.ts";
 
 export interface DeviceNotice {
@@ -124,21 +125,37 @@ export function ensureDeviceApps(address: string): void {
   }
 }
 
-export async function installOnDevice(
+export function installOnDevice(
   address: string,
   expected: string | null,
+): Promise<void> {
+  return runInstall(address, () =>
+    window.bridge.installDevicePackage(address, expected),
+  );
+}
+
+export function installOwnAppOnDevice(
+  address: string,
+  id: OwnAppId,
+): Promise<void> {
+  return runInstall(address, () => window.bridge.installOwnApp(address, id));
+}
+
+async function runInstall(
+  address: string,
+  start: () => Promise<DevicePackageInstall>,
 ): Promise<void> {
   if (stateOf(address).busy) {
     return;
   }
   change(address, { busy: true, notice: null });
-  const result = await window.bridge
-    .installDevicePackage(address, expected)
-    .catch((error: unknown): DevicePackageInstall => ({
+  const result = await start().catch(
+    (error: unknown): DevicePackageInstall => ({
       state: "failed",
       message: errorMessage(error),
       output: "",
-    }));
+    }),
+  );
   change(address, { busy: false, notice: installNotice(result) });
   if (result.state !== "canceled") {
     loadDeviceApps(address);

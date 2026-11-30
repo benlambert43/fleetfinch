@@ -12,6 +12,8 @@ import type {
   DeviceInventoryResult,
   DevicePackageInstall,
   DevicePackageRemoval,
+  OwnAppBuild,
+  OwnAppId,
 } from "@/deviceApps.ts";
 import type {
   BackupExport,
@@ -51,6 +53,11 @@ export interface BridgeMethods {
   installDevicePackage: (
     address: string,
     expected: string | null,
+  ) => Promise<DevicePackageInstall>;
+  getOwnAppBuilds: () => Promise<OwnAppBuild[]>;
+  installOwnApp: (
+    address: string,
+    id: OwnAppId,
   ) => Promise<DevicePackageInstall>;
   removeDevicePackage: (
     address: string,

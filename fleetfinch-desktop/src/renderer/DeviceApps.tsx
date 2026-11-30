@@ -5,7 +5,6 @@ import {
   LockClosedIcon,
   Squares2X2Icon,
 } from "@heroicons/react/20/solid";
-import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -31,6 +30,7 @@ import {
   removeFromDevice,
   useDeviceApps,
 } from "@/renderer/deviceApps.ts";
+import { InstallAppMenu } from "@/renderer/InstallAppMenu.tsx";
 import {
   dialogButton,
   primaryButton,
@@ -490,22 +490,11 @@ export function DeviceApps({ device }: { device: Device }) {
           >
             {loading && inventory !== null ? "Refreshing…" : "Refresh"}
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            title="Choose a .deb package on this computer to install or update"
-            onClick={() => {
-              void installOnDevice(address, null);
-            }}
-            className={`flex items-center gap-1.5 ${primaryButton}`}
-          >
-            <ArrowDownTrayIcon
-              aria-hidden="true"
-              className="size-4.5"
-              strokeWidth={2}
-            />
-            Install App…
-          </button>
+          <InstallAppMenu
+            address={address}
+            busy={busy}
+            packages={inventory?.packages ?? null}
+          />
         </div>
       </div>
       {busy && step !== null && (

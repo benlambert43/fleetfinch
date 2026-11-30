@@ -13,10 +13,11 @@ import {
   readBuildTools,
   setUpBuildTools,
 } from "@/main/buildTools/setup.ts";
-import { packageIdPattern } from "@/deviceApps.ts";
+import { ownAppIds, packageIdPattern } from "@/deviceApps.ts";
 import { exportBackup, restoreBackup } from "@/main/backup.ts";
 import {
   installDevicePackage,
+  installOwnApp,
   readDeviceApps,
   removeDevicePackage,
 } from "@/main/deviceApps.ts";
@@ -24,6 +25,7 @@ import { addDevice, readDevices, removeDevice } from "@/main/devices.ts";
 import { importLogDump } from "@/main/finchLogImport.ts";
 import { retryDeviceLogTail, setDeviceLogTail } from "@/main/finchLogTail.ts";
 import { readLogs } from "@/main/logs.ts";
+import { readOwnAppBuilds } from "@/main/ownApps.ts";
 import { runMenuAction } from "@/main/menu.ts";
 import { getThemePreference, setThemePreference } from "@/main/theme.ts";
 
@@ -55,6 +57,11 @@ const packageIdSchema = z.string().max(128).regex(packageIdPattern);
 const packageInstallSchema = z.strictObject({
   address: addressSchema,
   expected: packageIdSchema.nullable(),
+});
+
+const ownAppInstallSchema = z.strictObject({
+  address: addressSchema,
+  id: z.enum(ownAppIds),
 });
 
 const packageRemovalSchema = z.strictObject({
@@ -169,6 +176,16 @@ export const handlers: Handlers = {
       parsed.data.address,
       parsed.data.expected,
     ).finally(() => {
+      retryDeviceLogTail(parsed.data.address);
+    });
+  },
+  getOwnAppBuilds: () => readOwnAppBuilds(),
+  installOwnApp: (_window, address, id) => {
+    const parsed = ownAppInstallSchema.safeParse({ address, id });
+    if (!parsed.success) {
+      return Promise.reject(new Error("Refused an unknown app install"));
+    }
+    return installOwnApp(parsed.data.address, parsed.data.id).finally(() => {
       retryDeviceLogTail(parsed.data.address);
     });
   },

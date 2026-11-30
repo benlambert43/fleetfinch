@@ -40,6 +40,8 @@ const bridge: Bridge = {
   getDeviceApps: invoke("getDeviceApps"),
   refreshDeviceApps: invoke("refreshDeviceApps"),
   installDevicePackage: invoke("installDevicePackage"),
+  getOwnAppBuilds: invoke("getOwnAppBuilds"),
+  installOwnApp: invoke("installOwnApp"),
   removeDevicePackage: invoke("removeDevicePackage"),
   onWindowMaximizedChange: (listener) => {
     const forward = (_event: IpcRendererEvent, maximized: boolean) => {
