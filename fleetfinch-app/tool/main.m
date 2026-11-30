@@ -18,6 +18,13 @@ static void FFUsage(void) {
          "  fleetfinch cleanup restore [GROUP | PATH ...]\n"
          "                                   put it back where it was; with nothing named,\n"
          "                                   everything that was removed\n"
+         "  fleetfinch cydia status          what Fleet Finch keeps of what Cydia installed,\n"
+         "                                   what goes with Cydia, and what has been removed\n"
+         "  fleetfinch cydia list [GROUP]    each thing that goes with Cydia, with its size\n"
+         "  fleetfinch cydia check           whether the untether, OpenSSH and the rest that is\n"
+         "                                   kept are whole, and what a removal would refuse\n"
+         "  fleetfinch cydia remove          take over what is kept, then remove Cydia\n"
+         "  fleetfinch cydia restore         put Cydia back\n"
          "  fleetfinch serve                 do what the app asked for (launchd does this)\n"
          "  fleetfinch keep-reachable        ask Wi-Fi to stay joined while the device sleeps,\n"
          "                                   so that it still answers (launchd does this)\n"
@@ -34,6 +41,10 @@ int main(int argc, char **argv) {
     if ([verb isEqualToString:@"cleanup"]) {
       [arguments removeObjectAtIndex:0];
       return FFCleanupCommand(arguments);
+    }
+    if ([verb isEqualToString:@"cydia"]) {
+      [arguments removeObjectAtIndex:0];
+      return FFCydiaCommand(arguments);
     }
     if ([verb isEqualToString:@"serve"]) {
       return FFServe();

@@ -7,6 +7,10 @@
 #import <time.h>
 
 NSString *const FFManifestPath = @"/Applications/FleetFinch.app/Cleanup.plist";
+NSString *const FFCydiaManifestPath = @"/Applications/FleetFinch.app/Cydia.plist";
+NSString *const FFLiftPath = @"/private/var/FleetFinch/lifted.plist";
+NSString *const FFListStock = @"stock";
+NSString *const FFListCydia = @"cydia";
 NSString *const FFStateFolder = @"/private/var/FleetFinch";
 NSString *const FFRemovedFolder = @"/private/var/FleetFinch/Removed";
 NSString *const FFBatchFolder = @"/private/var/FleetFinch/Batches";
@@ -23,6 +27,10 @@ static const uint64_t FFBlockBytes = 512;
 
 @end
 
+@implementation FFLiftedComponent
+
+@end
+
 @implementation FFCleanupCount
 
 - (void)add:(FFCleanupCount *)other {
@@ -35,17 +43,41 @@ static const uint64_t FFBlockBytes = 512;
 
 @end
 
-static NSDictionary *FFManifest(void) {
-  NSDictionary *manifest = [NSDictionary dictionaryWithContentsOfFile:FFManifestPath];
+static NSDictionary *FFManifest(NSString *list) {
+  NSString *file = [list isEqualToString:FFListCydia] ? FFCydiaManifestPath : FFManifestPath;
+  NSDictionary *manifest = [NSDictionary dictionaryWithContentsOfFile:file];
   return [manifest isKindOfClass:[NSDictionary class]] ? manifest : @{};
 }
 
-static NSArray<FFCleanupGroup *> *FFReadGroups(void) {
+static NSArray<NSString *> *FFPathsIn(id listed) {
+  NSMutableArray<NSString *> *kept = [NSMutableArray new];
+  NSMutableSet<NSString *> *seen = [NSMutableSet new];
+  for (NSString *path in [listed isKindOfClass:[NSArray class]] ? listed : @[]) {
+    if ([path isKindOfClass:[NSString class]] && [path hasPrefix:@"/"] &&
+        ![seen containsObject:path]) {
+      [kept addObject:path];
+      [seen addObject:path];
+    }
+  }
+  return kept;
+}
+
+static NSArray<NSString *> *FFWordsIn(id listed) {
+  NSMutableArray<NSString *> *words = [NSMutableArray new];
+  for (NSString *word in [listed isKindOfClass:[NSArray class]] ? listed : @[]) {
+    if ([word isKindOfClass:[NSString class]] && word.length > 0) {
+      [words addObject:word];
+    }
+  }
+  return words;
+}
+
+static NSArray<FFCleanupGroup *> *FFReadGroups(NSString *list) {
   NSMutableArray<FFCleanupGroup *> *groups = [NSMutableArray new];
-  NSArray *listed = FFManifest()[@"groups"];
+  NSArray *listed = FFManifest(list)[@"groups"];
   for (NSDictionary *each in [listed isKindOfClass:[NSArray class]] ? listed : @[]) {
-    NSArray *paths = each[@"paths"];
-    if (![each isKindOfClass:[NSDictionary class]] || ![paths isKindOfClass:[NSArray class]] ||
+    if (![each isKindOfClass:[NSDictionary class]] ||
+        ![each[@"paths"] isKindOfClass:[NSArray class]] ||
         ![each[@"id"] isKindOfClass:[NSString class]]) {
       continue;
     }
@@ -53,37 +85,77 @@ static NSArray<FFCleanupGroup *> *FFReadGroups(void) {
     if ([models isKindOfClass:[NSArray class]] && ![models containsObject:FFDeviceModel()]) {
       continue;
     }
-    NSMutableArray<NSString *> *kept = [NSMutableArray new];
-    NSMutableSet<NSString *> *seen = [NSMutableSet new];
-    for (NSString *path in paths) {
-      if ([path isKindOfClass:[NSString class]] && [path hasPrefix:@"/"] &&
-          ![seen containsObject:path]) {
-        [kept addObject:path];
-        [seen addObject:path];
-      }
-    }
     FFCleanupGroup *group = [FFCleanupGroup new];
     group.identifier = each[@"id"];
     group.title = [each[@"title"] isKindOfClass:[NSString class]] ? each[@"title"] : each[@"id"];
     group.about = [each[@"about"] isKindOfClass:[NSString class]] ? each[@"about"] : @"";
-    group.paths = kept;
+    group.paths = FFPathsIn(each[@"paths"]);
+    group.list = list;
+    NSNumber *discard = each[@"discard"];
+    group.discard = [discard isKindOfClass:[NSNumber class]] && discard.boolValue;
     [groups addObject:group];
   }
   return groups;
 }
 
-NSArray<FFCleanupGroup *> *FFCleanupGroups(void) {
-  static NSArray<FFCleanupGroup *> *groups;
+NSArray<FFCleanupGroup *> *FFGroupsOfList(NSString *list) {
+  static NSArray<FFCleanupGroup *> *stock;
+  static NSArray<FFCleanupGroup *> *cydia;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    groups = FFReadGroups();
+    stock = FFReadGroups(FFListStock);
+    cydia = FFReadGroups(FFListCydia);
   });
-  return groups;
+  return [list isEqualToString:FFListCydia] ? cydia : stock;
 }
 
-NSArray<NSDictionary *> *FFCleanupTested(void) {
-  NSArray *tested = FFManifest()[@"tested"];
-  return [tested isKindOfClass:[NSArray class]] ? tested : @[];
+NSArray<FFCleanupGroup *> *FFCleanupGroups(void) {
+  return FFGroupsOfList(FFListStock);
+}
+
+NSArray<FFLiftedComponent *> *FFLiftedComponents(void) {
+  static NSArray<FFLiftedComponent *> *components;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    NSMutableArray<FFLiftedComponent *> *read = [NSMutableArray new];
+    NSArray *listed = FFManifest(FFListCydia)[@"lifted"];
+    for (NSDictionary *each in [listed isKindOfClass:[NSArray class]] ? listed : @[]) {
+      if (![each isKindOfClass:[NSDictionary class]] ||
+          ![each[@"id"] isKindOfClass:[NSString class]]) {
+        continue;
+      }
+      FFLiftedComponent *component = [FFLiftedComponent new];
+      component.identifier = each[@"id"];
+      component.title =
+        [each[@"title"] isKindOfClass:[NSString class]] ? each[@"title"] : each[@"id"];
+      component.about = [each[@"about"] isKindOfClass:[NSString class]] ? each[@"about"] : @"";
+      component.packages = FFWordsIn(each[@"packages"]);
+      component.paths = FFPathsIn(each[@"paths"]);
+      component.changing = FFPathsIn(each[@"changing"]);
+      [read addObject:component];
+    }
+    components = read;
+  });
+  return components;
+}
+
+NSDictionary *FFCydiaRecords(void) {
+  NSDictionary *records = FFManifest(FFListCydia)[@"records"];
+  NSString *device = [records isKindOfClass:[NSDictionary class]] ? records[@"device"] : nil;
+  if (![records isKindOfClass:[NSDictionary class]]) {
+    return @{};
+  }
+  return @{
+    @"cydia" : FFWordsIn(records[@"cydia"]),
+    @"empty" : FFWordsIn(records[@"empty"]),
+    @"prefixes" : FFWordsIn(records[@"prefixes"]),
+    @"device" : [device isKindOfClass:[NSString class]] ? device : @"",
+  };
+}
+
+NSDictionary *FFReadLift(void) {
+  NSDictionary *lift = [NSDictionary dictionaryWithContentsOfFile:FFLiftPath];
+  return [lift isKindOfClass:[NSDictionary class]] ? lift : @{};
 }
 
 NSString *FFKeptPath(NSString *path) {
@@ -143,6 +215,17 @@ FFCleanupCount *FFCountGroup(FFCleanupGroup *group, BOOL measure) {
   return count;
 }
 
+FFCleanupCount *FFCountList(NSString *list, BOOL measure,
+                            NSMutableDictionary<NSString *, FFCleanupCount *> *each) {
+  FFCleanupCount *total = [FFCleanupCount new];
+  for (FFCleanupGroup *group in FFGroupsOfList(list)) {
+    FFCleanupCount *count = FFCountGroup(group, measure);
+    each[group.identifier] = count;
+    [total add:count];
+  }
+  return total;
+}
+
 NSDictionary *FFReadJournal(void) {
   NSDictionary *journal = [NSDictionary dictionaryWithContentsOfFile:FFJournalPath];
   return [journal isKindOfClass:[NSDictionary class]] ? journal : @{};
@@ -153,7 +236,7 @@ NSDictionary *FFReadProgress(void) {
   return [progress isKindOfClass:[NSDictionary class]] ? progress : @{};
 }
 
-NSString *FFSendRequest(NSString *verb, NSArray<NSString *> *groups) {
+NSString *FFSendRequest(NSString *list, NSString *verb, NSArray<NSString *> *groups) {
   NSFileManager *manager = [NSFileManager defaultManager];
   [manager createDirectoryAtPath:FFRequestFolder
      withIntermediateDirectories:YES
@@ -161,7 +244,8 @@ NSString *FFSendRequest(NSString *verb, NSArray<NSString *> *groups) {
                            error:NULL];
   NSString *name = [[NSUUID UUID].UUIDString stringByAppendingPathExtension:@"plist"];
   NSString *file = [FFRequestFolder stringByAppendingPathComponent:name];
-  NSDictionary *request = @{@"verb" : verb, @"groups" : groups ?: @[], @"at" : [NSDate date]};
+  NSDictionary *request =
+    @{@"list" : list, @"verb" : verb, @"groups" : groups ?: @[], @"at" : [NSDate date]};
   return [request writeToFile:file atomically:YES] ? file : nil;
 }
 
@@ -223,10 +307,11 @@ NSString *FFSystemVersion(void) {
   return [product isKindOfClass:[NSString class]] ? product : @"";
 }
 
-BOOL FFDeviceIsTested(void) {
+BOOL FFListIsTested(NSString *list) {
   NSString *model = FFDeviceModel();
   NSString *system = FFSystemVersion();
-  for (NSDictionary *each in FFCleanupTested()) {
+  NSArray *tested = FFManifest(list)[@"tested"];
+  for (NSDictionary *each in [tested isKindOfClass:[NSArray class]] ? tested : @[]) {
     if ([each isKindOfClass:[NSDictionary class]] && [each[@"model"] isEqual:model] &&
         [each[@"system"] isEqual:system]) {
       return YES;

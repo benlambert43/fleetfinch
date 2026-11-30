@@ -61,7 +61,7 @@ static NSString *FFShownName(NSString *path) {
   [alert addAction:[UIAlertAction actionWithTitle:title
                                             style:UIAlertActionStyleDestructive
                                           handler:^(UIAlertAction *action) {
-                                            FFSendRequest(verb, @[ identifier ]);
+                                            FFSendRequest(FFListStock, verb, @[ identifier ]);
                                           }]];
   [self presentViewController:alert animated:YES completion:nil];
 }
@@ -102,14 +102,19 @@ static NSString *FFShownName(NSString *path) {
     if (size != nil && state != FFItemAbsent) {
       said = [NSString stringWithFormat:@"%@, %@", said, FFFormatBytes(size.unsignedLongLongValue)];
     }
-    [rows addObject:[FFRow rowWithTitle:FFShownName(path) detail:said]];
+    BOOL whole = [_group.list isEqualToString:FFListCydia];
+    [rows addObject:[FFRow rowWithTitle:whole ? path : FFShownName(path) detail:said]];
     present += state == FFItemPresent ? 1 : 0;
     removed += state == FFItemRemoved ? 1 : 0;
   }
   NSMutableArray<FFRow *> *actions = [NSMutableArray new];
   __weak FFCleanupGroupController *weak = self;
   NSDictionary *progress = FFReadProgress();
-  if ([progress[@"running"] boolValue]) {
+  if ([_group.list isEqualToString:FFListCydia]) {
+    NSString *state = present > 0 ? (removed > 0 ? @"Partly removed" : @"Installed")
+                                  : (removed > 0 ? @"Removed, a copy is kept" : @"Not here");
+    [actions addObject:[FFRow rowWithTitle:@"With Cydia" detail:state]];
+  } else if ([progress[@"running"] boolValue]) {
     NSString *step = [NSString stringWithFormat:@"%@ of %@", progress[@"done"], progress[@"total"]];
     [actions addObject:[FFRow rowWithTitle:@"Working" detail:step]];
   } else {

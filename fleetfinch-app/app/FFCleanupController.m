@@ -14,13 +14,11 @@ static NSString *FFThings(NSUInteger count) {
 
 static FFCleanupCount *FFCountEverything(BOOL measure,
                                          NSMutableDictionary<NSString *, FFCleanupCount *> *each) {
-  FFCleanupCount *total = [FFCleanupCount new];
-  for (FFCleanupGroup *group in FFCleanupGroups()) {
-    FFCleanupCount *count = FFCountGroup(group, measure);
-    each[group.identifier] = count;
-    [total add:count];
-  }
-  return total;
+  return FFCountList(FFListStock, measure, each);
+}
+
+static BOOL FFIsOurs(NSDictionary *record) {
+  return ![record[@"list"] isEqual:FFListCydia];
 }
 
 NSString *FFCleanupSummary(void) {
@@ -135,7 +133,7 @@ NSString *FFCleanupSummary(void) {
 }
 
 - (void)send:(NSString *)verb {
-  _asked = FFSendRequest(verb, @[]) != nil ? [NSDate date] : nil;
+  _asked = FFSendRequest(FFListStock, verb, @[]) != nil ? [NSDate date] : nil;
   [self reload];
   __weak FFCleanupController *weak = self;
   dispatch_time_t later =
@@ -146,7 +144,7 @@ NSString *FFCleanupSummary(void) {
 }
 
 - (NSString *)caution {
-  if (FFDeviceIsTested()) {
+  if (FFListIsTested(FFListStock)) {
     return @"";
   }
   return [NSString stringWithFormat:@" This list was tested on other devices, not on %@ with "
@@ -163,7 +161,9 @@ NSString *FFCleanupSummary(void) {
                                detail:[self amount:_total.present bytes:_total.presentBytes]]];
   [rows addObject:[FFRow rowWithTitle:@"Free on the system volume"
                                detail:FFFormatBytes(FFRoomAt(@"/"))]];
-  if ([progress[@"running"] boolValue]) {
+  if ([progress[@"running"] boolValue] && !FFIsOurs(progress)) {
+    [rows addObject:[FFRow rowWithTitle:@"Working" detail:@"On Cydia"]];
+  } else if ([progress[@"running"] boolValue]) {
     BOOL removing = [progress[@"verb"] isEqual:FFVerbRemove];
     NSString *step = [NSString stringWithFormat:@"%@ of %@: %@", progress[@"done"],
                                                 progress[@"total"], progress[@"current"]];
@@ -209,7 +209,8 @@ NSString *FFCleanupSummary(void) {
        [finished compare:_asked] == NSOrderedAscending)) {
     [said addObject:@"The helper did not answer. Restart the device and try again."];
   }
-  if ([finished isKindOfClass:[NSDate class]] && [progress[@"result"] isKindOfClass:[NSString class]]) {
+  if (FFIsOurs(progress) && [finished isKindOfClass:[NSDate class]] &&
+      [progress[@"result"] isKindOfClass:[NSString class]]) {
     [said addObject:[NSString stringWithFormat:@"Last run, %@: %@", FFFormatDay(finished),
                                                progress[@"result"]]];
     NSArray *problems = progress[@"problems"];
@@ -219,7 +220,7 @@ NSString *FFCleanupSummary(void) {
     }
   }
   for (NSDictionary *batch in FFReadJournal()[@"batches"]) {
-    if (batch[@"restored"] == nil && batch[@"survived"] == nil) {
+    if (FFIsOurs(batch) && batch[@"restored"] == nil && batch[@"survived"] == nil) {
       [said addObject:@"The newest removals have not been through a restart. If the device "
                       @"cannot be reached after its next restart, they are put back by "
                       @"themselves."];

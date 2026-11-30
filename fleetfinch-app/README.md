@@ -19,14 +19,14 @@ The package also installs a root helper, `/usr/bin/fleetfinch`, built from `tool
 
 ## Screens
 
-The app opens on a tab bar with four screens. Stock Apps and Services under Utilities is real; every other feature is a placeholder for now: its row opens a page that says what it will do and that it is coming soon.
+The app opens on a tab bar with four screens. Stock Apps and Services and Cydia under Utilities are real; every other feature is a placeholder for now: its row opens a page that says what it will do and that it is coming soon.
 
-| Tab       | Source                        | What it will hold                                                                                                                                                                                                                                             |
-| --------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home      | `app/FFHomeController.m`      | The device's name, model and iOS version, which are real                                                                                                                                                                                                      |
-| Utilities | `app/FFUtilitiesController.m` | A summary of what has been removed, patched and updated, of which the stock apps and services line is real, then the stock apps and services cleanup, which is real too, the Cydia removal, the system dependencies patcher, and the software updates patcher |
-| Apps      | `app/FFAppsController.m`      | The app store's apps, tools and extensions, and what has been installed from it                                                                                                                                                                               |
-| Settings  | `app/FFSettingsController.m`  | The settings the stock Settings app does not have, and the app's version and build, which are real                                                                                                                                                            |
+| Tab       | Source                        | What it will hold                                                                                                                                                                                                                                                              |
+| --------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Home      | `app/FFHomeController.m`      | The device's name, model and iOS version, which are real                                                                                                                                                                                                                       |
+| Utilities | `app/FFUtilitiesController.m` | A summary of what has been removed and patched, of which the stock apps and services line and the Cydia line are real, then the stock apps and services cleanup and the Cydia removal, which are real too. Patches will cover the system dependencies and the software updates |
+| Apps      | `app/FFAppsController.m`      | The app store's apps, tools and extensions, and what has been installed from it                                                                                                                                                                                                |
+| Settings  | `app/FFSettingsController.m`  | The settings the stock Settings app does not have, and the app's version and build, which are real                                                                                                                                                                             |
 
 Every screen is a grouped list built by `app/FFListController.m`: a screen returns its sections from `buildSections`, each with a header, rows and a footer. A row with an `about` text opens `app/FFPlaceholderController.m`, a row with an `action` runs it when tapped, and a button row is drawn in the tint color, or in red when it removes something. Rows are one line each, title on the left and value on the right, so they keep their height at iPhone width on iOS 9. `app/FFTheme.m` holds the tint color and draws the tab icons.
 
@@ -192,3 +192,92 @@ What the fourth test showed:
 Not tested: the page at iPhone width, any other model, and a Bluetooth accessory in use. The commands of a headset's buttons were sent by a tool on the device, not over Bluetooth.
 
 [cleanup-log.txt](cleanup-log.txt) is the running record of those tests: every command sent to the iPad, what came back, and the verdict for each service.
+
+## Cydia
+
+A device gets its untether and its SSH service through Cydia: Carbon jailbreaks it and installs Cydia, and the iocaste untether and OpenSSH are then installed from Cydia's sources. After that Cydia has nothing left to do, and it is old and no longer maintained. Cydia under Utilities (`app/FFCydiaController.m`) removes it with everything that belongs to it, and Fleet Finch takes over the parts the device still needs.
+
+The page shows whether Cydia is installed, the parts that stay, the groups that go, a red Remove Cydia button, and Put Cydia Back once it has been removed. A tap on a part that stays lists what is in it (`app/FFKeptController.m`). Cydia is removed and put back as a whole, so a group's page has no buttons of its own. `app/Resources/Cydia.plist` holds both lists.
+
+### What Cydia's set-up put on the device
+
+On the test iPad, set up with Carbon, the iocaste untether and OpenSSH, 1,121 files, folders and links had been added to the system volume since iOS was restored, and dpkg listed 118 packages: 34 real ones, 82 placeholders that Cydia writes to describe the device, and the two Finch apps. Every one of those 1,121 entries is either kept, removed, part of a Finch app, or named below as left alone.
+
+### What stays
+
+| Part               | Came as                                                                                                                                                                                             | Things | What it is                                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| iocaste untether   | `com.staturnz.iocaste` 1.0                                                                                                                                                                          | 16     | What starts the jailbreak again at every restart                                                                          |
+| OpenSSH            | `openssh` 6.7p1, `openssl` 0.9.8zg                                                                                                                                                                  | 25     | The SSH service with its launch service, settings and host keys, the SSH tools, and the OpenSSL library they are built on |
+| Shell and Commands | `bash`, `readline`, `ncurses`, `coreutils-bin`, `grep`, `sed`, `findutils`, `diffutils`, `system-cmds`, `shell-cmds`, `darwintools`, `debianutils`, `profile.d`, `pam`, `pam-modules`, `uikittools` | 144    | The shell an SSH session starts, the commands Fleet Finch and its installers run in it, and the libraries they load       |
+| Package Tool       | `dpkg`, `tar`, `gzip`, `bzip2`, `lzma`                                                                                                                                                              | 49     | dpkg, which installs Fleet Finch and Finch Logs, the archive tools it runs, and its record of what is installed           |
+
+The untether's package owns two files, `/usr/bin/iocaste` and `/usr/lib/iocaste.dylib`. The rest of what a restart needs was written by `iocaste install` and belongs to no package, so the list names it file by file. Read from the installer and from the files it wrote, a start goes like this:
+
+1. launchd starts `/usr/libexec/wifiFirmwareLoader`, which the untether turned into a link to Apple's own `/usr/libexec/dhcpd`.
+2. `dhcpd` reads `/etc/dhcpd.conf`, which makes it run `/usr/sbin/racoon` 129 times, each time with one file from `/var/root/iocaste/stage1`. Many of those runs crash, which is how it works.
+3. `racoon` is led to `/etc/racoon/stage2`, a link to `/var/root/iocaste/stage2.bin`, and on through `stage3.bin` to load `/usr/lib/iocaste.dylib`, for which it borrows the code signature of `/usr/lib/system/introspection/libdispatch.dylib`.
+4. That library applies `/var/root/iocaste/patches.bin` to the kernel, makes the system volume writable, runs the firmware loader that was moved to `wifiFirmwareLoader_orig`, and loads everything in `/Library/LaunchDaemons` with `/bin/launchctl`. SpringBoard's definition was moved into that folder, so the Home screen starts once this is done.
+
+Nothing in that chain runs a shell or anything of Cydia. The package's removal script runs `iocaste uninstall`, so removing the package through dpkg would have taken the jailbreak away at the next restart. That is the main reason dpkg no longer lists it.
+
+The SSH service needs less than its package suggests: `sshd` loads only `libcrypto.0.9.8.dylib`, and each connection starts `/bin/sh`, which is `bash` with its `readline`, `history` and `ncurses` libraries. The packages are kept whole all the same. The Shell and Commands part is what the desktop app's sessions, Fleet Finch's own install scripts and dpkg run.
+
+### Taking the parts over
+
+When Remove Cydia is pressed, the helper does this before it removes anything:
+
+1. It looks for every one of the 234 kept paths. If one is missing it removes nothing and says which, because the list was then made for a different set-up.
+2. It writes its own record, `/private/var/FleetFinch/lifted.plist`: the packages each part came as with their versions, and each of the 685 files, folders and links in the parts with its type, permissions, owner, size and SHA-256. The folders that change in use, such as the host keys in `/etc/ssh` and dpkg's database, are recorded by their presence only. `fleetfinch cydia check` compares the device with this record.
+
+Then it removes Cydia, and once nothing of Cydia is left it sets dpkg's records of Cydia's packages aside: their entries in `status` and `available` and their files in `info` move to `/private/var/FleetFinch/Records`. That covers the packages that are removed, the packages whose files stay, and Cydia's placeholders. In their place it writes one entry of its own, `com.fleetfinch.base`. That entry is marked essential, owns no files and has no scripts, so dpkg refuses to remove it and would remove nothing if forced. Its `Provides` field names each kept package at the version it had, and `firmware` at the version of iOS, so a package that depends on `bash`, `dpkg (>= 1.14.25-8)` or `firmware (>= 9.0)` still installs. Fleet Finch and Finch Logs depend on `firmware`, which was one of Cydia's placeholders. If dpkg cannot read its records afterwards, the helper puts them back at once.
+
+From then on the helper refuses to remove anything that lies inside a kept path or contains one, whichever list asks.
+
+### What goes
+
+| Group                        | Things | What it is                                                                                                                                                                                                          |
+| ---------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cydia                        | 1      | The app and its translations                                                                                                                                                                                        |
+| Start-Up Service and Helpers | 2      | `com.saurik.Cydia.Startup`, which ran a script at every start to write Cydia's placeholders into dpkg's records again and to install any package left in a folder for it, and the helpers Cydia used to act as root |
+| APT and GnuPG                | 17     | The library Cydia used to find and download packages, its sources and their keys, the tool that checked their signatures, and the icons of the BigBoss source                                                       |
+| Installer Patch              | 3      | A library for the app installer of iOS that nothing on the device loads, and `ldid`, which only it needed                                                                                                           |
+| Development Files            | 7      | The header files and link libraries of the packages. The device has no compiler                                                                                                                                     |
+| Settings and Records         | 6      | What Cydia kept about its sources and packages, its settings, `/.cydia_no_stash`, and the `/User` link its script made at every start                                                                               |
+| Caches and Logs              | 6      | The package lists Cydia downloaded, its page cache and its logs                                                                                                                                                     |
+
+The first six groups are copied to `/private/var/FleetFinch/Removed` like everything the stock cleanup removes. The caches and logs are deleted without a copy, because Cydia downloads them again when it is opened; they are 68 MB of the 82 MB that goes.
+
+Left alone, because they are not Cydia's: the certificate tool and the marker of the Carbon jailbreak (`/usr/local/bin/CertificateManager`, `/.installed_carbon`), the app installer and app list service of iOS as the jailbreak signed them (`/usr/libexec/installd`, `/usr/libexec/lsd`), and `/var/db/stash`, where the set-up moved the modules that `passwd` and `login` load.
+
+### After a restart, and putting Cydia back
+
+The removal is one batch like any other. Until it has been through a restart, the helper checks at the next start that the Home screen stays up, the device has a network address and the SSH port answers, and puts Cydia back by itself if not.
+
+Put Cydia Back returns dpkg's records first and Cydia's files second. The order matters: loading Cydia's start-up service runs its script at once, and the script reads dpkg's `status`, spends ten seconds or more asking the device about itself, and writes the file back from what it read. If the files went first, it would read the short file and write it over the full one. The script writes the placeholders again as the device is at that moment, so their number can differ by one or two from before. Cydia's icon comes back where iOS puts a new app.
+
+### From a shell
+
+| Command                         | What it does                                                                                              |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `fleetfinch cydia status`       | The parts that stay with their packages, each group that goes, the batches, and where dpkg's records are  |
+| `fleetfinch cydia list [GROUP]` | Each thing that goes with Cydia, with its state and size                                                  |
+| `fleetfinch cydia check`        | Whether every kept path is there, what has changed since it was recorded, and what a removal would refuse |
+| `fleetfinch cydia remove`       | Takes the parts over, then removes Cydia                                                                  |
+| `fleetfinch cydia restore`      | Puts Cydia back                                                                                           |
+
+### What it was tested on
+
+Tested on an iPad 2 (`iPad2,1`) on iOS 9.3.5 that already had the stock list removed, on battery. On any other model or version the page says so before it removes anything.
+
+- Cydia was removed three times and put back twice, the first removal from the command line and the rest with the buttons on the page. A removal takes under a minute.
+- Listings of every entry on both volumes, taken before the removal and after the last restart, differ on the system volume by the 476 entries inside listed things and by nothing else. No kept path is missing, and none of the 685 recorded files has changed. 82 MB left the device, 10 MB of it from the system volume, and 15 MB is kept as copies.
+- The device was restarted four times without Cydia. Each time the untether ran, the added launch services were loaded, and SSH answered as root within a minute of the start. The helper's own check passed both removals that it had to judge. One of the four starts came up with the system volume read-only, the fault of this jailbreak described under [How a removal is made](#how-a-removal-is-made), which the stock cleanup met before Cydia was touched.
+- With the records set aside, dpkg lists `com.fleetfinch.app`, `com.fleetfinch.base` and `com.fleetfinch.logs`, and its audit reports nothing. It installed Fleet Finch over itself, installed and purged a test package that depends on `firmware`, `bash`, `dpkg`, `openssh` and `coreutils-bin`, refused one that depends on `cydia`, and refused to remove the base entry.
+- launchd's list of services differs by one: `com.saurik.Cydia.Startup` is gone. The `/User` link is not made again. The system log has no line about Cydia, APT or the patch after a restart.
+- After a put-back, all 486 entries that had a copy were back with the same type, permissions, owner, size and link target, the 152 files of dpkg's `info` folder were back, and every real package's entry in `status` was identical to the one before.
+- Asleep on battery, the device still woke for an SSH connection and answered it.
+
+Two faults showed up in these tests and are fixed. The helper compared a copied link's permissions with the original's and refused `/usr/include`, because two links in it have permissions no link of Apple's has; a copy of a link now gets the original's permissions and times. And the first put-back returned the files before the records, which lost 34 entries from dpkg's `status` the way the section above describes; they were written back from a copy taken beforehand.
+
+Not tested: Cydia itself after a put-back, which was not opened; the helper putting Cydia back by itself after a failed restart, which no restart called for; a device set up with another jailbreak or untether, where the first step of the helper should refuse; the page at iPhone width.

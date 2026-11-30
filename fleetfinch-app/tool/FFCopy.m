@@ -90,14 +90,14 @@ static BOOL FFCopyEntry(NSString *from, NSString *to) {
   if (lchown(target, info.st_uid, info.st_gid) != 0) {
     return NO;
   }
-  if (S_ISLNK(info.st_mode)) {
-    return YES;
-  }
   struct timeval times[2];
   times[0].tv_sec = info.st_atimespec.tv_sec;
   times[0].tv_usec = 0;
   times[1].tv_sec = info.st_mtimespec.tv_sec;
   times[1].tv_usec = (suseconds_t)(info.st_mtimespec.tv_nsec / 1000);
+  if (S_ISLNK(info.st_mode)) {
+    return lchmod(target, info.st_mode & 07777) == 0 && lutimes(target, times) == 0;
+  }
   return chmod(target, info.st_mode & 07777) == 0 && utimes(target, times) == 0;
 }
 
