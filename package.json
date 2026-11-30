@@ -25,6 +25,7 @@
     "make:desktop": "npm run make --workspace fleetfinch-desktop",
     "build:logs": "make -C fleetfinch-logs package",
     "build:app": "make -C fleetfinch-app package",
+    "build:patches": "python3 fleetfinch-app/recipes/build.py",
     "db:start": "docker compose -f docker-compose.dev.yml up --detach --wait --wait-timeout 60 && npm run db:migrate",
     "db:stop": "docker compose -f docker-compose.dev.yml down",
     "db:generate": "npm run db:generate --workspace fleetfinch-server",

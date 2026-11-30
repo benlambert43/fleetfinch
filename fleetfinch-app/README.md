@@ -17,6 +17,8 @@ The app's bundle identifier is `com.fleetfinch.app`, its executable is `FleetFin
 
 The package also installs a root helper, `/usr/bin/fleetfinch`, built from `tool`, and two launch services that run it: `com.fleetfinch.app.helper`, which does what the app asks for, and `com.fleetfinch.app.reach`, which keeps the device reachable while it sleeps. `shared` holds what the app and the helper both use.
 
+The files of the upgrades the app carries are checked in, so the package builds without anything else. `recipes` holds what makes them, and `npm run build:patches` runs it: see Recipes under Patches.
+
 ## Screens
 
 The app opens on a tab bar with four screens. Stock Apps and Services, Cydia and the chart behind Apply patches under Utilities are real; every other feature is a placeholder for now: its row opens a page that says what it will do and that it is coming soon.
@@ -458,6 +460,28 @@ The page lists the upgrades above the charts as Not installed, as Installed, on 
 | `fleetfinch patches install [NAME ...]` | Installs those not installed yet, or the ones named; the work is handed to the helper |
 | `fleetfinch patches undo [NAME ...]`    | Puts back what they replaced, the last one first, or what the ones named replaced     |
 
+### Recipes
+
+What makes an upgrade's files is in `recipes`, one folder for each upgrade under the name it has in `app/Resources/Patches`:
+
+| Path                        | What it is                                                                                               |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `recipes/build.py`          | Runs the recipes and compares what they make with what is checked in                                     |
+| `recipes/tools.py`          | What every recipe uses: fetching a source and checking it, unpacking it, listing files for a manifest    |
+| `recipes/NN-name/recipe.py` | One upgrade: where its source comes from, the checksum that source must have, and how its files are made |
+
+| Command                                         | What it does                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `npm run build:patches`                         | Makes every upgrade's `files` and `patch.plist` again and replaces what differs |
+| `npm run build:patches -- --check`              | Writes nothing: names the files that differ, and fails if there are any         |
+| `npm run build:patches -- 01-root-certificates` | The same for the recipes named, with or without `--check`                       |
+
+A recipe needs Python 3 and nothing beyond its standard library. It downloads its source once, into `~/.fleetfinch/sources`, and refuses a file whose SHA-256 is not the one written in the recipe. Only the folders a recipe names are taken out of an archive, and nothing from an archive is run.
+
+A recipe has to make the same bytes every time, so that `--check` can tell a changed source from an unchanged one. The checksums in `patch.plist` come from those bytes, and so does what `fleetfinch patches check` expects to find on a device that has the upgrade.
+
+`Patches.plist` is written by hand, because the order is a decision. `build.py` fails if it does not list exactly the folders that have a recipe.
+
 ### Upgrade 1: root certificates
 
 `01-root-certificates` takes the Root certificates row from 2015111600 to 2026040100. It is data only; nothing in it is compiled.
@@ -481,7 +505,9 @@ What this upgrade cannot do on iOS 9:
 - The certificates in the user's own trust settings are not touched. The jailbreak's set-up put 32 there on the test device. Thirty are in the new list anyway; two, GeoTrust Primary Certification Authority and its G3, are not, and stay trusted until they are taken out there.
 - Apple's secure connections stay at TLS 1.2 with the cipher suites of iOS 9. That code is inside the shared library cache.
 
-The files were written by a script that is kept with the test tooling, outside this repository. It was first made to write the device's old table again from the device's own certificates, which came out byte for byte the same. iOS's own function for a certificate's normalized subject gave the same hash as the script for all 279 certificates involved.
+`recipes/01-root-certificates/recipe.py` writes these files from the tag's `certificates`, `certificate_transparency` and `config` folders. `bundle-info.plist` beside it is the bundle's `Info.plist` as iOS 9.3.5 ships it, into which the recipe puts the new version. To move to a later trust store, change `TAG` and `SHA256` in the recipe, run `npm run build:patches`, and set `current` for Root certificates in `Dependencies.plist`.
+
+Before its code was trusted it was made to write the device's old table again from the device's own certificates, which came out byte for byte the same. iOS's own function for a certificate's normalized subject gave the same hash for all 279 certificates involved, and the names written into `cert.pem` are the ones the `openssl` command prints for the same certificates.
 
 ### The upgrades to come
 
@@ -527,6 +553,7 @@ The first upgrade and the installer, on 2026-11-29:
 - `fleetfinch patches undo` put the six replaced files back byte for byte, with their modes and owners, removed `cert.pem` and its own copies, and the first program then printed exactly what it had printed before the upgrade.
 - After a restart `securityd` reported 2026040100, both programs gave the same answers as before it, and the helper's check passed and took the upgrade off trial.
 - The package's `Patches` folder was compared with the source after a build: the same files.
+- The recipe, run from a fresh download, made again byte for byte the eight files that are checked in, which are the ones the iPad had when the upgrade was tested. With one of them changed and one deleted, `--check` named both and failed, and a build put them back.
 - What Finch Logs recorded during each step is in `patch-log.txt` here, which git ignores. Its warnings were ones the same start shows without the upgrade, lines `securityd` writes when it is asked about an untrusted certificate, and three lines about an extension in a revocation answer.
 
 Not tested: an upgrade that fails part of the way, the put-back after a restart that leaves the device unreachable, a device where Cydia is still installed, a real touch on the button, another jailbreak, where the packages may differ and a row would read Not installed, and another model or build of iOS, where which app needs what has not been worked out.
