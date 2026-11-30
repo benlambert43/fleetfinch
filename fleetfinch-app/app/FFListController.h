@@ -8,6 +8,9 @@
 @property(nonatomic, copy) void (^action)(void);
 @property(nonatomic) BOOL button;
 @property(nonatomic) BOOL destructive;
+@property(nonatomic, copy) NSArray<NSString *> *columns;
+@property(nonatomic, copy) NSIndexSet *marked;
+@property(nonatomic) BOOL heading;
 
 + (instancetype)rowWithTitle:(NSString *)title detail:(NSString *)detail;
 + (instancetype)rowWithTitle:(NSString *)title
@@ -19,6 +22,7 @@
 + (instancetype)buttonWithTitle:(NSString *)title
                     destructive:(BOOL)destructive
                          action:(void (^)(void))action;
++ (instancetype)rowWithColumns:(NSArray<NSString *> *)columns;
 
 @end
 
@@ -29,6 +33,8 @@
 @property(nonatomic, copy) NSArray<FFRow *> *rows;
 @property(nonatomic) NSUInteger count;
 @property(nonatomic, copy) FFRow * (^rowAt)(NSUInteger index);
+@property(nonatomic, copy) NSArray<NSNumber *> *widths;
+@property(nonatomic, copy) NSArray<NSNumber *> *narrowWidths;
 
 + (instancetype)sectionWithTitle:(NSString *)title
                             rows:(NSArray<FFRow *> *)rows

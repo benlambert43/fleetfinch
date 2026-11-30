@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 
 #import "FFCleanup.h"
+#import "FFDependencies.h"
 
 extern NSString *const FFStoreChanged;
 
@@ -26,6 +27,7 @@ extern NSString *const FFStoreChanged;
 @property(nonatomic, readonly) BOOL lifted;
 @property(nonatomic, readonly) NSDate *liftedAt;
 @property(nonatomic, readonly) NSArray<FFLiftedComponent *> *components;
+@property(nonatomic, readonly) FFDependencyList *dependencies;
 
 + (instancetype)shared;
 - (NSArray<FFCleanupGroup *> *)groupsOfList:(NSString *)list;
@@ -35,6 +37,7 @@ extern NSString *const FFStoreChanged;
 - (BOOL)isMissing:(NSString *)path;
 - (NSUInteger)missingInComponent:(FFLiftedComponent *)component;
 - (NSDictionary<NSString *, NSString *> *)packagesOfComponent:(NSString *)identifier;
+- (NSString *)versionOfPackage:(NSString *)identifier;
 - (void)refresh;
 - (void)measureList:(NSString *)list first:(NSString *)group;
 

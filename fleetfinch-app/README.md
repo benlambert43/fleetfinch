@@ -19,16 +19,16 @@ The package also installs a root helper, `/usr/bin/fleetfinch`, built from `tool
 
 ## Screens
 
-The app opens on a tab bar with four screens. Stock Apps and Services and Cydia under Utilities are real; every other feature is a placeholder for now: its row opens a page that says what it will do and that it is coming soon.
+The app opens on a tab bar with four screens. Stock Apps and Services, Cydia and the chart behind Apply patches under Utilities are real; every other feature is a placeholder for now: its row opens a page that says what it will do and that it is coming soon.
 
-| Tab       | Source                        | What it will hold                                                                                                                                                                                                                                                                                                                                                    |
-| --------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home      | `app/FFHomeController.m`      | The device's name, model and iOS version, which are real                                                                                                                                                                                                                                                                                                             |
-| Utilities | `app/FFUtilitiesController.m` | A summary of what has been removed and patched, of which the stock apps and services line and the Cydia line are real, then the stock apps and services cleanup and the Cydia removal, which are real too. Last comes Patches with one row, Run patches, a placeholder that will run the patches for the software on the device, such as its certificates and Safari |
-| Apps      | `app/FFAppsController.m`      | The app store's apps, tools and extensions, and what has been installed from it                                                                                                                                                                                                                                                                                      |
-| Settings  | `app/FFSettingsController.m`  | The settings the stock Settings app does not have, and the app's version and build, which are real                                                                                                                                                                                                                                                                   |
+| Tab       | Source                        | What it will hold                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home      | `app/FFHomeController.m`      | The device's name, model and iOS version, which are real                                                                                                                                                                                                                                                                                                                                          |
+| Utilities | `app/FFUtilitiesController.m` | A summary of what has been removed and patched, of which the stock apps and services line and the Cydia line are real, then the stock apps and services cleanup and the Cydia removal, which are real too. Last comes Patches with one row, Apply patches, which opens the chart of the packages the kept parts depend on. Applying a patch, such as for certificates or Safari, is not built yet |
+| Apps      | `app/FFAppsController.m`      | The app store's apps, tools and extensions, and what has been installed from it                                                                                                                                                                                                                                                                                                                   |
+| Settings  | `app/FFSettingsController.m`  | The settings the stock Settings app does not have, and the app's version and build, which are real                                                                                                                                                                                                                                                                                                |
 
-Every screen is a grouped list built by `app/FFListController.m`: a screen returns its sections from `buildSections`, each with a header, rows and a footer. A row with an `about` text opens `app/FFPlaceholderController.m`, a row with an `action` runs it when tapped, and a button row is drawn in the tint color, or in red when it removes something. Rows are one line each, title on the left and value on the right, so they keep their height at iPhone width on iOS 9. A long section can hand out its rows one at a time through `rowAt`, so a group of 2,198 things builds only the rows on screen. `app/FFTheme.m` holds the tint color and draws the tab icons.
+Every screen is a grouped list built by `app/FFListController.m`: a screen returns its sections from `buildSections`, each with a header, rows and a footer. A row with an `about` text opens `app/FFPlaceholderController.m`, a row with an `action` runs it when tapped, and a button row is drawn in the tint color, or in red when it removes something. Rows are one line each, title on the left and value on the right, so they keep their height at iPhone width on iOS 9. A long section can hand out its rows one at a time through `rowAt`, so a group of 2,198 things builds only the rows on screen. A section with `widths` is a chart: each of its rows gives `columns`, which `app/FFChartCell.m` draws side by side with text that wraps, and `narrowWidths` takes the place of `widths` where the chart has less than 500 points across. `app/FFTheme.m` holds the tint color and draws the tab icons.
 
 ### Loading and the progress strip
 
@@ -304,3 +304,86 @@ Tested on an iPad 2 (`iPad2,1`) on iOS 9.3.5 that already had the stock list rem
 Two faults showed up in these tests and are fixed. The helper compared a copied link's permissions with the original's and refused `/usr/include`, because two links in it have permissions no link of Apple's has; a copy of a link now gets the original's permissions and times. And the first put-back returned the files before the records, which lost 34 entries from dpkg's `status` the way the section above describes; they were written back from a copy taken beforehand.
 
 Not tested: Cydia itself after a put-back, which was not opened; the helper putting Cydia back by itself after a failed restart, which no restart called for; a device set up with another jailbreak or untether, where the first step of the helper should refuse; the page at iPhone width.
+
+## Patches
+
+Apply patches under Utilities (`app/FFPatchesController.m`) opens a chart of the packages that the four kept parts depend on: the iocaste untether, OpenSSH, the shell with its commands, and the package tool. It is the stock of what a patch will have to upgrade. The button at the top right, Install all upgrades, does nothing yet.
+
+| Column                          | Where it comes from                                                                                                |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Package name                    | The 24 packages the kept parts came as, from `app/Resources/Dependencies.plist`, in the order of the parts         |
+| Package version                 | Read on the device: dpkg's records first, then the record Fleet Finch wrote when it took the parts over from Cydia |
+| Satisfies dependency for app(s) | The kept parts that need the package, worked out from the `needs` lists in `Dependencies.plist`                    |
+| Current version                 | The newest release of the same software, from `Dependencies.plist`, as it was on the date in its `checked` field   |
+
+A current version is drawn in the tint color where it is newer than the package version. `FFVersionIsNewer` in `app/FFDependencies.m` orders versions the way dpkg does. A name in brackets under a current version is the name the software goes by now. The store reads the list and the versions in the background with everything else, so the page only draws, and it shows one line, Packages, Checking, until the first reading is there.
+
+### What the stocktake found
+
+Taken on the test iPad on 2026-11-29 from three things: the files of the 24 packages, read from copies whose SHA-256 is the one Fleet Finch recorded when it took the parts over, dpkg's set-aside records, and Finch Logs' record of the libraries that running programs have loaded. The helper's own check found none of the 555 recorded files changed that day.
+
+| Package                | On the test iPad | Needed by                    | Newest release         | Looked up at                                     |
+| ---------------------- | ---------------- | ---------------------------- | ---------------------- | ------------------------------------------------ |
+| `com.staturnz.iocaste` | 1.0              | untether                     | 1.0                    | `lukezgd.github.io/repo`, `github.com/staturnzz` |
+| `openssh`              | 6.7p1-13         | OpenSSH                      | 10.6p2                 | `cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable`   |
+| `openssl`              | 0.9.8zg-13       | OpenSSH                      | 4.1.0                  | `github.com/openssl/openssl`                     |
+| `bash`                 | 4.0.44-16        | OpenSSH, shell, package tool | 5.3.20                 | `ftp.gnu.org/gnu/bash`, 5.3 with its 20 patches  |
+| `readline`             | 6.0-8            | OpenSSH, shell, package tool | 8.3                    | `ftp.gnu.org/gnu/readline`                       |
+| `ncurses`              | 5.7-15           | OpenSSH, shell, package tool | 6.6                    | `ftp.gnu.org/gnu/ncurses`                        |
+| `coreutils-bin`        | 8.12-9           | shell, package tool          | 9.12                   | `ftp.gnu.org/gnu/coreutils`                      |
+| `grep`                 | 2.5.4-3          | OpenSSH, shell, package tool | 3.12                   | `ftp.gnu.org/gnu/grep`                           |
+| `sed`                  | 4.1.5-8          | OpenSSH, shell, package tool | 4.10                   | `ftp.gnu.org/gnu/sed`                            |
+| `findutils`            | 4.2.33-7         | shell, package tool          | 4.11.0                 | `ftp.gnu.org/gnu/findutils`                      |
+| `diffutils`            | 2.8.1-6          | shell, package tool          | 3.12                   | `ftp.gnu.org/gnu/diffutils`                      |
+| `system-cmds`          | 433.8-14         | OpenSSH, shell               | 1042.120.1             | `github.com/apple-oss-distributions/system_cmds` |
+| `shell-cmds`           | 118-7            | shell                        | 329                    | `github.com/apple-oss-distributions/shell_cmds`  |
+| `darwintools`          | 1-5              | shell                        | 1-5                    | `apt.saurik.com`, which is its only source       |
+| `debianutils`          | 3.3.3ubuntu1-1p  | shell                        | 5.24                   | `deb.debian.org/debian/pool/main/d/debianutils`  |
+| `profile.d`            | 0-2              | shell                        | 0-2                    | `apt.saurik.com`, which is its only source       |
+| `pam`                  | 32.1-4           | OpenSSH, shell               | 35 as OpenPAM          | `github.com/apple-oss-distributions/OpenPAM`     |
+| `pam-modules`          | 36.1-5           | OpenSSH, shell               | 217.100.6              | `github.com/apple-oss-distributions/pam_modules` |
+| `uikittools`           | 1.1.12           | shell                        | 2.1.8 as uikittools-ng | `github.com/ProcursusTeam/uikittools-ng`         |
+| `dpkg`                 | 1.18.10-12       | package tool                 | 1.23.12                | `deb.debian.org/debian/pool/main/d/dpkg`         |
+| `tar`                  | 1.29-10          | package tool                 | 1.35                   | `ftp.gnu.org/gnu/tar`                            |
+| `gzip`                 | 1.6-7            | package tool                 | 1.15                   | `ftp.gnu.org/gnu/gzip`                           |
+| `bzip2`                | 1.0.5-8          | package tool                 | 1.0.8                  | `sourceware.org/pub/bzip2`                       |
+| `lzma`                 | 4.32.7-5         | package tool                 | 5.8.4 as XZ Utils      | `github.com/tukaani-project/xz`                  |
+
+Twenty-one of the 24 have a newer release. The three that do not are the untether and two small packages that exist only for jailbroken devices. Three of the 21 go on under another name: Apple replaced its `pam` with OpenPAM, LZMA Utils ended with 4.32.7 and XZ Utils took its place, and uikittools-ng is another team's successor to `uikittools`.
+
+The source these packages came from has nothing newer. The package list of `apt.saurik.com`, read the same day, names every one of its 23 packages at exactly the version that is installed, and the source of the untether lists 1.0. So no upgrade can be downloaded as a package for this device: each one has to be built for it.
+
+### How a part comes to need a package
+
+In `Dependencies.plist` each package has a `needs` list, the other kept packages it needs directly:
+
+- the ones its dpkg record declares in `Depends` or `Pre-Depends`. `Pre-Depends: dpkg (>= 1.14.25-8)` is left out, since it names the installer a package wants, not something it runs with;
+- the ones whose library one of its programs links, read from every program file with `otool -L`;
+- the ones a program of it starts, read from the program's text and from the first line of every script, and kept only where the name is a command it runs. `sshd` starts `/bin/sh` for every session and names `/usr/bin/passwd`, `dpkg` runs `sh`, `rm`, `tar` and `diff`, `tar` runs the compressors and `/bin/sh`, and the helper scripts of `gzip`, `lzma` and `openssl` are shell scripts.
+
+A part needs a package when it is made of it or reaches it through these lists, however many steps away. That is why OpenSSH is named beside `grep`: `sshd` starts `bash`, and the `bash` package declares `grep`.
+
+Not everything a part needs is a package, and the chart leaves those things out because no package upgrade reaches them:
+
+- The untether needs no other package. Besides its own two files it runs on Apple's `racoon`, `dhcpd`, firmware loader and `libdispatch`, and on `/bin/launchctl`, which the Carbon bootstrap installed and no package owns.
+- Every program links `libSystem`, and `libgcc_s`, `libiconv`, `libz`, `libbz2` and `libstdc++` are iOS's own as well.
+- `bash` asks for `/usr/lib/libncurses.5.dylib`, and iOS answers with its own ncurses 5.4 from the shared library cache. The file of that name from the `ncurses` package is never loaded. `libreadline` and `libhistory` do load from the package's files.
+
+Two more things a rebuild has to know: the programs of these packages are built for ARM without naming a processor model, as packages for the first iPhones were, with `uikittools` built for ARMv6 and the untether for ARMv7. And `c_rehash` and `CA.pl` from `openssl` are Perl scripts on a device that has no Perl.
+
+### Keeping the list current
+
+`Dependencies.plist` has the date of the look-up in `checked` and one entry for each package: `id`, `current`, `needs`, and `successor` where the software goes by another name now. The order of the entries is the order of the rows. To bring it up to date, look up each package at the place the table above names, change `current` and set `checked` to the day. The parts and which packages they are made of come from `Cydia.plist`, so they are not repeated here.
+
+### What it was tested on
+
+Tested on the iPad 2 on iOS 9.3.5 with Cydia removed.
+
+- The chart was captured at 768 and 1,024 points across, and with an iPhone-only build at 320 and 480, and turned from one to the other while open. In every case each cell had room for its text. On a screen less than 375 points across, the button's title is set smaller so that the page's title fits beside it.
+- Opening the page holds the main thread for 12 ms before it moves, 23 ms the first time, when the text is measured. iOS then takes about 0.17 seconds to draw the first screen of 16 packages. Text heights and row heights are kept after the first measuring; before that the page took half a second.
+- The line shown before the first reading was seen at the start of the app and gave way to the chart.
+- `FFVersionIsNewer` gave the same answer as `dpkg --compare-versions` on the device for 87 pairs of versions: every installed and current version in the list both ways round, and cases with epochs, revisions, `~` and letters.
+- The reader of dpkg's records was run on the device against the 114 set-aside entries, which is what a device with Cydia still installed has, and found the same 24 versions that Fleet Finch recorded.
+- Next to a build of the commit before it, the package differs in the app's program and the new list and in nothing else: the root helper and both launch services are the same files.
+
+Not tested: a device where Cydia is still installed, a real touch on the button, and another jailbreak, where the packages may differ and a row would read Not installed.

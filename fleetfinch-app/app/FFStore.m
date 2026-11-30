@@ -182,12 +182,36 @@ static NSDictionary *FFLiftSummary(void) {
 @property(nonatomic) NSSet<NSString *> *waiting;
 @property(nonatomic) NSSet<NSString *> *missing;
 @property(nonatomic) NSDictionary *lift;
+@property(nonatomic) FFDependencyList *dependencies;
+@property(nonatomic) NSDictionary<NSString *, NSString *> *versions;
 
 @end
 
 @implementation FFReading
 
 @end
+
+static FFDependencyList *FFDependencyStock(NSArray<FFLiftedComponent *> *components) {
+  static FFDependencyList *list;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    list = FFReadDependencies(components);
+  });
+  return list;
+}
+
+static NSDictionary<NSString *, NSString *> *FFVersionsHere(NSDictionary *kept) {
+  NSMutableDictionary<NSString *, NSString *> *versions = [NSMutableDictionary new];
+  for (NSDictionary *packages in kept.allValues) {
+    for (NSString *package in packages) {
+      if ([packages[package] isKindOfClass:[NSString class]]) {
+        versions[package] = packages[package];
+      }
+    }
+  }
+  [versions addEntriesFromDictionary:FFInstalledVersions()];
+  return versions;
+}
 
 static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)) {
   FFReading *reading = [FFReading new];
@@ -266,6 +290,8 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   reading.tested = tested;
   reading.waiting = waiting;
   reading.lift = FFLiftSummary();
+  reading.dependencies = FFDependencyStock(reading.components);
+  reading.versions = FFVersionsHere(reading.lift[@"packages"]);
   return reading;
 }
 
@@ -382,6 +408,7 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   NSSet<NSString *> *_waiting;
   NSSet<NSString *> *_missing;
   NSDictionary *_packages;
+  NSDictionary<NSString *, NSString *> *_versions;
   FFMeasuring *_job;
   NSString *_wantedList;
   NSString *_wantedGroup;
@@ -462,6 +489,10 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   return _packages[identifier];
 }
 
+- (NSString *)versionOfPackage:(NSString *)identifier {
+  return _versions[identifier];
+}
+
 - (void)refresh {
   if (_checking) {
     _again = YES;
@@ -521,9 +552,11 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
     changed = changed || _groups == nil || !FFSame(_tested, reading.tested) ||
               !FFSame(_waiting, reading.waiting) || !FFSame(_missing, reading.missing) ||
               _lifted != lifted || !FFSame(_liftedAt, lift[@"at"]) ||
-              !FFSame(_packages, lift[@"packages"]);
+              !FFSame(_packages, lift[@"packages"]) || !FFSame(_versions, reading.versions);
     _groups = reading.groups;
     _components = reading.components;
+    _dependencies = reading.dependencies;
+    _versions = reading.versions;
     _tested = reading.tested;
     _waiting = reading.waiting;
     _missing = reading.missing;

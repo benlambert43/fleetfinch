@@ -1,10 +1,12 @@
 #import "FFListController.h"
 
+#import "FFChartCell.h"
 #import "FFPlaceholderController.h"
 #import "FFStore.h"
 #import "FFTheme.h"
 
 static NSString *const FFCellIdentifier = @"row";
+static NSString *const FFChartIdentifier = @"chart";
 static const CGFloat FFActivityWidth = 280;
 static const CGFloat FFActivityHeight = 28;
 static const CGFloat FFActivityTextSize = 12;
@@ -40,6 +42,12 @@ static const CGFloat FFActivityTextShrink = 0.75;
   FFRow *row = [self rowWithTitle:title detail:nil action:action];
   row.button = YES;
   row.destructive = destructive;
+  return row;
+}
+
++ (instancetype)rowWithColumns:(NSArray<NSString *> *)columns {
+  FFRow *row = [self new];
+  row.columns = columns;
   return row;
 }
 
@@ -88,7 +96,8 @@ static BOOL FFSameLayout(NSArray<FFSection *> *old, NSArray<FFSection *> *sectio
     FFSection *one = old[index];
     FFSection *other = sections[index];
     if (one.count != other.count || !FFSameText(one.title, other.title) ||
-        !FFSameText(one.footer, other.footer)) {
+        !FFSameText(one.footer, other.footer) ||
+        !(one.widths == other.widths || [one.widths isEqual:other.widths])) {
       return NO;
     }
   }
@@ -221,7 +230,7 @@ static BOOL FFSameLayout(NSArray<FFSection *> *old, NSArray<FFSection *> *sectio
   for (UITableViewCell *cell in self.tableView.visibleCells) {
     NSIndexPath *path = [self.tableView indexPathForCell:cell];
     if (path != nil) {
-      [self fill:cell with:[self rowAtIndexPath:path]];
+      [self fill:cell at:path];
     }
   }
 }
@@ -230,7 +239,12 @@ static BOOL FFSameLayout(NSArray<FFSection *> *old, NSArray<FFSection *> *sectio
   return [_sections[indexPath.section] rowAtIndex:(NSUInteger)indexPath.row];
 }
 
-- (void)fill:(UITableViewCell *)cell with:(FFRow *)row {
+- (void)fill:(UITableViewCell *)cell at:(NSIndexPath *)indexPath {
+  FFRow *row = [self rowAtIndexPath:indexPath];
+  if ([cell isKindOfClass:[FFChartCell class]]) {
+    [(FFChartCell *)cell show:row in:_sections[indexPath.section]];
+    return;
+  }
   cell.textLabel.text = row.title;
   cell.detailTextLabel.text = row.detail;
   BOOL acts = row.about != nil || row.action != nil;
@@ -260,13 +274,18 @@ static BOOL FFSameLayout(NSArray<FFSection *> *old, NSArray<FFSection *> *sectio
 
 - (UITableViewCell *)tableView:(UITableView *)tableView
          cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-  UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:FFCellIdentifier];
-  if (cell == nil) {
+  BOOL chart = _sections[indexPath.section].widths != nil;
+  UITableViewCell *cell =
+    [tableView dequeueReusableCellWithIdentifier:chart ? FFChartIdentifier : FFCellIdentifier];
+  if (cell == nil && chart) {
+    cell = [[FFChartCell alloc] initWithStyle:UITableViewCellStyleDefault
+                              reuseIdentifier:FFChartIdentifier];
+  } else if (cell == nil) {
     cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1
                                   reuseIdentifier:FFCellIdentifier];
     cell.detailTextLabel.textColor = FFMutedColor();
   }
-  [self fill:cell with:[self rowAtIndexPath:indexPath]];
+  [self fill:cell at:indexPath];
   return cell;
 }
 

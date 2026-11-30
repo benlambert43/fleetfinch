@@ -2,6 +2,7 @@
 
 #import "FFCleanupController.h"
 #import "FFCydiaController.h"
+#import "FFPatchesController.h"
 #import "FFStore.h"
 
 @implementation FFUtilitiesController
@@ -46,9 +47,11 @@
                            rows:@[
                              [FFRow rowWithTitle:@"Apply patches"
                                           detail:nil
-                                           about:@"Applies the patches Fleet Finch has for the "
-                                                 @"software on this device, such as its "
-                                                 @"certificates and Safari."],
+                                          action:^{
+                                            [weak.navigationController
+                                              pushViewController:[FFPatchesController new]
+                                                        animated:YES];
+                                          }],
                            ]
                          footer:nil],
   ];
