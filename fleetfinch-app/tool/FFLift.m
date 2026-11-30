@@ -6,6 +6,7 @@
 #import <unistd.h>
 
 #import "FFCleanup.h"
+#import "FFPatches.h"
 
 static NSString *const FFKindKey = @"kind";
 static NSString *const FFSizeKey = @"size";
@@ -105,9 +106,10 @@ static BOOL FFRecord(NSString *path, BOOL deep,
 
 NSArray<NSString *> *FFMissingFromComponent(FFLiftedComponent *component) {
   NSMutableArray<NSString *> *missing = [NSMutableArray new];
+  NSSet<NSString *> *patched = FFPatchedPaths(FFReadPatchJournal());
   for (NSString *path in component.paths) {
     struct stat info;
-    if (lstat(path.fileSystemRepresentation, &info) != 0) {
+    if (![patched containsObject:path] && lstat(path.fileSystemRepresentation, &info) != 0) {
       [missing addObject:path];
     }
   }
@@ -164,7 +166,11 @@ NSArray<NSString *> *FFLiftedChanged(void) {
   if (![files isKindOfClass:[NSDictionary class]]) {
     return changed;
   }
+  NSSet<NSString *> *patched = FFPatchedPaths(FFReadPatchJournal());
   for (NSString *path in [files.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+    if ([patched containsObject:path]) {
+      continue;
+    }
     @autoreleasepool {
       NSDictionary *then = files[path];
       NSDictionary *now = FFDescribe(path, then[FFDigestKey] != nil);

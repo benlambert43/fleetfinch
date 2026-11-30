@@ -1,0 +1,23 @@
+--- a/sbdidlaunch.c
++++ b/sbdidlaunch.c
+@@ -10,6 +10,12 @@
+ 	CFNotificationCenterAddObserver(
+ 		CFNotificationCenterGetDarwinNotifyCenter(), NULL, &OnDidLaunch,
+ 		CFSTR("SBSpringBoardDidLaunchNotification"), NULL, 0);
++	CFNotificationCenterAddObserver(
++		CFNotificationCenterGetDarwinNotifyCenter(), NULL, &OnDidLaunch,
++		CFSTR("com.apple.springboard.finishedstartup"), NULL, 0);
++	CFNotificationCenterAddObserver(
++		CFNotificationCenterGetDarwinNotifyCenter(), NULL, &OnDidLaunch,
++		CFSTR("com.apple.springboard.bootedcleanly"), NULL, 0);
+ 
+ 	void *springboardservices = dlopen(
+ 		"/System/Library/PrivateFrameworks/SpringBoardServices.framework/"
+@@ -18,6 +24,6 @@
+ 	void *(*SBSSpringBoardServerPort)(void) =
+ 		dlsym(springboardservices, "SBSSpringBoardServerPort");
+ 
+-	if (SBSSpringBoardServerPort() == NULL) dispatch_main();
++	if (SBSSpringBoardServerPort() == NULL) CFRunLoopRun();
+ 	return 0;
+ }

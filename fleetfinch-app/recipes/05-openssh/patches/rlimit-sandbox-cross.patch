@@ -1,0 +1,28 @@
+--- a/configure.ac
++++ b/configure.ac
+@@ -3859,8 +3859,8 @@
+ 	 select_works_with_rlimit=yes],
+ 	[AC_MSG_RESULT([no])
+ 	 select_works_with_rlimit=no],
+-	[AC_MSG_WARN([cross compiling: assuming no])
+-	 select_works_with_rlimit=no]
++	[AC_MSG_WARN([cross compiling: assuming yes])
++	 select_works_with_rlimit=yes]
+     )
+ 
+     AC_MSG_CHECKING([if setrlimit(RLIMIT_NOFILE,{0,0}) works])
+--- a/configure
++++ b/configure
+@@ -20969,9 +20969,9 @@
+ printf %s "checking if select and/or poll works with descriptor rlimit... " >&6; }
+     if test "$cross_compiling" = yes
+ then :
+-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: cross compiling: assuming no" >&5
+-printf "%s\n" "$as_me: WARNING: cross compiling: assuming no" >&2;}
+-	 select_works_with_rlimit=no
++  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: cross compiling: assuming yes" >&5
++printf "%s\n" "$as_me: WARNING: cross compiling: assuming yes" >&2;}
++	 select_works_with_rlimit=yes
+ 
+ else $as_nop
+   cat confdefs.h - <<_ACEOF >conftest.$ac_ext

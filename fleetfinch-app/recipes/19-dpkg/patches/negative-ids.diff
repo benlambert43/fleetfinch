@@ -1,0 +1,40 @@
+--- a/lib/compat/getent.c
++++ b/lib/compat/getent.c
+@@ -95,32 +95,18 @@
+ }
+ 
+ static intmax_t
+-parse_intmax(char *str)
+-{
+-	intmax_t val;
+-	char *endp;
+-
+-	errno = 0;
+-	val = strtoimax(str, &endp, 10);
+-	if (str == endp || *endp)
+-		return -1;
+-	if (val < 0 || errno == ERANGE)
+-		return -1;
+-
+-	return val;
+-}
+-
+-static intmax_t
+ parse_field_id(char **start, int delim)
+ {
+ 	char *field;
+-	intmax_t id = 0;
++	char *endp;
++	intmax_t id;
+ 
+ 	field = parse_field(start, delim);
+ 	if (field == NULL)
+ 		return 0;
+-	id = parse_intmax(field);
+-	if (id < 0)
++	errno = 0;
++	id = strtoimax(field, &endp, 10);
++	if (field == endp || *endp || errno == ERANGE)
+ 		return 0;
+ 
+ 	return id;

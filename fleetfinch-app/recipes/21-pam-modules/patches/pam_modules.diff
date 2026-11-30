@@ -1,0 +1,64 @@
+--- a/modules/pam_launchd/pam_launchd.c
++++ b/modules/pam_launchd/pam_launchd.c
+@@ -29,10 +29,7 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <unistd.h>
+-#include <vproc.h>
+-#include <vproc_priv.h>
+-#include <servers/bootstrap.h>
+-#include <bootstrap_priv.h>
++#include "launchd.h"
+ #include <pwd.h>
+ #include <sys/syslimits.h>
+ #include "Logging.h"
+--- a/modules/pam_nologin/pam_nologin.c
++++ b/modules/pam_nologin/pam_nologin.c
+@@ -60,6 +60,7 @@
+  * modules include file to define the function prototypes.
+  */
+ 
++#define PAM_SM_AUTH
+ #define PAM_SM_ACCOUNT
+ 
+ #include <security/pam_modules.h>
+@@ -68,9 +69,8 @@
+ 
+ /* --- account management function (only) --- */
+ 
+-PAM_EXTERN
+-int pam_sm_acct_mgmt(pam_handle_t *pamh, int flags, int argc,
+-                        const char **argv)
++static int
++nologin(pam_handle_t *pamh)
+ {
+      int retval = PAM_SUCCESS;
+      int fd;
+@@ -136,6 +136,27 @@
+      return retval;
+ }
+ 
++PAM_EXTERN
++int pam_sm_acct_mgmt(pam_handle_t *pamh, int flags, int argc,
++                        const char **argv)
++{
++     return nologin(pamh);
++}
++
++PAM_EXTERN
++int pam_sm_authenticate(pam_handle_t *pamh, int flags, int argc,
++                        const char **argv)
++{
++     return nologin(pamh);
++}
++
++PAM_EXTERN
++int pam_sm_setcred(pam_handle_t *pamh, int flags, int argc,
++                   const char **argv)
++{
++     return PAM_SUCCESS;
++}
++
+ 
+ #ifdef PAM_STATIC
+ 

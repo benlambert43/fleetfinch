@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>debianutils</string>
+	<key>title</key>
+	<string>debianutils</string>
+	<key>version</key>
+	<string>5.24</string>
+	<key>about</key>
+	<string>run-parts from debianutils 5.24 in place of the one from debianutils 3.3.3 at /bin/run-parts, the only file the old package left on the device; nothing else of debianutils is added. It runs a folder as the old one did, and it also takes several folders, passes over a missing folder or a broken link without an error, and ends with the exit status of the last part that failed instead of 1.</string>
+	<key>source</key>
+	<string>debianutils_5.24.tar.xz, https://salsa.debian.org/debian/debianutils</string>
+	<key>needs</key>
+	<array/>
+	<key>upgrades</key>
+	<array>
+		<string>debianutils</string>
+	</array>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/bin/run-parts</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>53472</integer>
+			<key>sha256</key>
+			<string>718c447486298f0e3911e2ec890007efd376ccaf2267596c85ccd1bd3e613a5e</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array/>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/bin/run-parts</string>
+			<key>arguments</key>
+			<array>
+				<string>--version</string>
+			</array>
+			<key>prints</key>
+			<string>Debian run-parts program, version 5.24</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/parts.sh</string>
+			<key>prints</key>
+			<string>run-parts passed</string>
+		</dict>
+	</array>
+</dict>
+</plist>

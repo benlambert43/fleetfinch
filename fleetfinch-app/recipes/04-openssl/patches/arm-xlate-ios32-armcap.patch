@@ -1,0 +1,12 @@
+--- a/crypto/perlasm/arm-xlate.pl
++++ b/crypto/perlasm/arm-xlate.pl
+@@ -86,6 +86,9 @@
+ my $global = $globl;
+ my $extern = sub {
+     &$globl(@_);
++    if ($flavour =~ /ios32/ && $_[0] eq "OPENSSL_armcap_P")	{
++	return ".non_lazy_symbol_pointer\n$_[0]:\n.indirect_symbol\t_$_[0]\n.long\t0\n.previous";
++    }
+     return;	# return nothing
+ };
+ my $type = sub {

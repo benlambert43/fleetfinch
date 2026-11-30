@@ -1,0 +1,25 @@
+--- a/lib/dpkg/execname.c
++++ b/lib/dpkg/execname.c
+@@ -43,7 +43,9 @@
+ #endif
+ 
+ #if defined(__APPLE__) && defined(__MACH__)
+-#include <libproc.h>
++#include <stdint.h>
++
++int proc_pidpath(int pid, void *buffer, uint32_t buffersize);
+ #endif
+ 
+ #include <dpkg/dpkg.h>
+@@ -146,9 +148,9 @@
+ 
+ 	return varbuf_detach(&vb);
+ #elif defined(__APPLE__) && defined(__MACH__)
+-	char pathname[_POSIX_PATH_MAX];
++	char pathname[PATH_MAX];
+ 
+-	if (proc_pidpath(pid, pathname, sizeof(pathname)) < 0)
++	if (proc_pidpath(pid, pathname, sizeof(pathname)) <= 0)
+ 		return NULL;
+ 
+ 	execname = pathname;

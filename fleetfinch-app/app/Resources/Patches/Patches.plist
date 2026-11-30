@@ -7,6 +7,31 @@
 	<key>patches</key>
 	<array>
 		<string>01-root-certificates</string>
+		<string>02-time-zone-data</string>
+		<string>03-zlib</string>
+		<string>04-openssl</string>
+		<string>05-openssh</string>
+		<string>06-ncurses</string>
+		<string>07-readline</string>
+		<string>08-bash</string>
+		<string>09-bzip2</string>
+		<string>10-xz</string>
+		<string>11-gzip</string>
+		<string>12-tar</string>
+		<string>13-coreutils</string>
+		<string>14-sed</string>
+		<string>15-grep</string>
+		<string>16-findutils</string>
+		<string>17-diffutils</string>
+		<string>18-debianutils</string>
+		<string>19-dpkg</string>
+		<string>20-openpam</string>
+		<string>21-pam-modules</string>
+		<string>22-system-cmds</string>
+		<string>23-shell-cmds</string>
+		<string>24-uikittools-ng</string>
+		<string>25-less</string>
+		<string>26-awk</string>
 	</array>
 </dict>
 </plist>

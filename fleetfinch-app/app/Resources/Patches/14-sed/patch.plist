@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>sed</string>
+	<key>title</key>
+	<string>sed</string>
+	<key>version</key>
+	<string>4.10</string>
+	<key>about</key>
+	<string>GNU sed 4.10 in place of GNU sed 4.1.5 at /bin/sed, the only file the old package had. It is built without translations and without support for ACLs, extended attributes and SELinux, so that, as with the old one, sed -i keeps a file's owner and mode but not an ACL.</string>
+	<key>source</key>
+	<string>sed-4.10.tar.gz, https://www.gnu.org/software/sed/</string>
+	<key>needs</key>
+	<array/>
+	<key>upgrades</key>
+	<array>
+		<string>sed</string>
+	</array>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/bin/sed</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>193936</integer>
+			<key>sha256</key>
+			<string>ab6c0b977c35b8fd705586d4111fe15ed2a277f4c16446f88e29ac8cc791fe19</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array/>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/bin/sed</string>
+			<key>arguments</key>
+			<array>
+				<string>--version</string>
+			</array>
+			<key>prints</key>
+			<string>(GNU sed) 4.10</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/bin/sh</string>
+			<key>arguments</key>
+			<array>
+				<string>-c</string>
+				<string>printf 'one\nfinch-fleet\nthree\n' | /bin/sed -n -E 's/^([a-z]+)-([a-z]+)$/\2 \1 passed/p'</string>
+			</array>
+			<key>prints</key>
+			<string>fleet finch passed</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/in-place.sh</string>
+			<key>prints</key>
+			<string>sed in place passed</string>
+		</dict>
+	</array>
+</dict>
+</plist>

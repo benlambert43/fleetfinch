@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>zlib</string>
+	<key>title</key>
+	<string>zlib</string>
+	<key>version</key>
+	<string>1.4</string>
+	<key>about</key>
+	<string>Fleet Finch's own zlib 1.4, as a library of its own name in /usr/lib/fleetfinch. iOS keeps its zlib 1.2.5 inside the shared library cache, where a newer file cannot replace it, so Apple's programs go on using that one; the upgraded OpenSSH and dpkg link this one.</string>
+	<key>source</key>
+	<string>zlib-1.4.tar.gz, https://github.com/madler/zlib</string>
+	<key>needs</key>
+	<array/>
+	<key>upgrades</key>
+	<array/>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/usr/lib/fleetfinch/libz.1.dylib</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>123664</integer>
+			<key>sha256</key>
+			<string>f82a151a222e204ce8f24550e59f742d26326ca180dba0b95e17fb1d6afbd983</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array/>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>loads</string>
+			<key>library</key>
+			<string>/usr/lib/fleetfinch/libz.1.dylib</string>
+			<key>symbol</key>
+			<string>zlibVersion</string>
+			<key>prints</key>
+			<string>1.4</string>
+		</dict>
+	</array>
+</dict>
+</plist>

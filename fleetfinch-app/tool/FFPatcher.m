@@ -2,9 +2,14 @@
 
 #import <CommonCrypto/CommonDigest.h>
 #import <Security/Security.h>
+#import <dlfcn.h>
 #import <fcntl.h>
+#import <poll.h>
 #import <signal.h>
+#import <spawn.h>
+#import <sys/resource.h>
 #import <sys/stat.h>
+#import <sys/wait.h>
 #import <unistd.h>
 
 #import "FFCleaner.h"
@@ -12,26 +17,44 @@
 #import "FFCopy.h"
 #import "FFHealth.h"
 #import "FFPatches.h"
+#import "FFRecords.h"
 
 OSStatus SecTrustGetOTAPKIAssetVersionNumber(int *versionNumber);
 
 static NSString *const FFBackSuffix = @".ffback";
+static NSString *const FFHelperProgram = @"/usr/bin/fleetfinch";
+static NSString *const FFShell = @"/bin/sh";
+static NSString *const FFLoadsVerb = @"loads";
+static NSString *const FFLoadsCall = @"call";
+static NSString *const FFLoadsVariable = @"variable";
+static NSString *const FFLoadsExists = @"exists";
 static const size_t FFChunk = 65536;
+static const size_t FFOutputLimit = 65536;
 static const uint64_t FFRoomToSpare = 4 * 1024 * 1024;
 static const unsigned FFEndTries = 25;
 static const useconds_t FFEndEvery = 200000;
 static const unsigned FFCheckTries = 20;
 static const unsigned FFFolderMode = 0755;
 static const unsigned FFRecordMode = 0644;
+static const unsigned FFLinkMode = 0755;
+static const NSTimeInterval FFRunLimit = 30;
+static const NSTimeInterval FFScriptLimit = 60;
+static const NSTimeInterval FFLoadLimit = 20;
+static const int FFPollMilliseconds = 250;
+static const NSUInteger FFShownOutput = 300;
+static const useconds_t FFReapEvery = 100000;
+static const int FFCheckNiceness = 0;
 
-static NSString *FFFiles(NSUInteger count) {
-  return [NSString stringWithFormat:@"%lu %@", (unsigned long)count,
-                                    count == 1 ? @"file" : @"files"];
+static NSString *FFCounted(NSUInteger count, NSString *one, NSString *many) {
+  return [NSString stringWithFormat:@"%lu %@", (unsigned long)count, count == 1 ? one : many];
+}
+
+static NSString *FFThingsCount(NSUInteger count) {
+  return FFCounted(count, @"thing", @"things");
 }
 
 static NSString *FFUpgrades(NSUInteger count) {
-  return [NSString stringWithFormat:@"%lu %@", (unsigned long)count,
-                                    count == 1 ? @"upgrade" : @"upgrades"];
+  return FFCounted(count, @"upgrade", @"upgrades");
 }
 
 static NSString *FFDigestOfFile(NSString *path) {
@@ -65,7 +88,31 @@ static NSString *FFDigestOfFile(NSString *path) {
 }
 
 static BOOL FFIsInPlace(FFPatchFile *file) {
-  return [FFDigestOfFile(file.path) isEqualToString:file.digest];
+  struct stat info;
+  return lstat(file.path.fileSystemRepresentation, &info) == 0 && S_ISREG(info.st_mode) &&
+         (info.st_mode & 07777) == file.mode && info.st_uid == file.owner &&
+         info.st_gid == file.group && [FFDigestOfFile(file.path) isEqualToString:file.digest];
+}
+
+static NSString *FFTargetOf(NSString *path) {
+  char target[PATH_MAX];
+  ssize_t length = readlink(path.fileSystemRepresentation, target, sizeof(target) - 1);
+  if (length < 0) {
+    return nil;
+  }
+  target[length] = '\0';
+  return @(target);
+}
+
+static BOOL FFLinkIsInPlace(FFPatchLink *link) {
+  struct stat info;
+  return lstat(link.path.fileSystemRepresentation, &info) == 0 && S_ISLNK(info.st_mode) &&
+         [FFTargetOf(link.path) isEqualToString:link.target];
+}
+
+static BOOL FFIsGone(NSString *path) {
+  struct stat info;
+  return lstat(path.fileSystemRepresentation, &info) != 0 && errno == ENOENT;
 }
 
 static NSMutableDictionary *FFPatchJournal(void) {
@@ -125,7 +172,7 @@ static NSString *FFPlace(FFPatchFile *file) {
   if (from < 0) {
     return [NSString stringWithFormat:@"%@ could not be read: %s", file.source, strerror(errno)];
   }
-  int to = open(part.fileSystemRepresentation, O_WRONLY | O_CREAT | O_EXCL, file.mode);
+  int to = open(part.fileSystemRepresentation, O_WRONLY | O_CREAT | O_EXCL, 0600);
   if (to < 0) {
     NSString *problem = [NSString stringWithFormat:@"%@ could not be written: %s", file.path,
                                                    strerror(errno)];
@@ -143,8 +190,8 @@ static NSString *FFPlace(FFPatchFile *file) {
       put += whole ? wrote : 0;
     }
   }
-  whole = whole && got == 0 && fchmod(to, (mode_t)file.mode) == 0 && fchown(to, 0, 0) == 0 &&
-          fsync(to) == 0;
+  whole = whole && got == 0 && fchown(to, file.owner, file.group) == 0 &&
+          fchmod(to, (mode_t)file.mode) == 0 && fsync(to) == 0;
   NSString *problem = whole ? nil
                             : [NSString stringWithFormat:@"%@ could not be written: %s",
                                                          file.path, strerror(errno)];
@@ -164,6 +211,26 @@ static NSString *FFPlace(FFPatchFile *file) {
     unlink(part.fileSystemRepresentation);
   }
   return problem;
+}
+
+static NSString *FFPlaceLink(FFPatchLink *link) {
+  NSString *part = [link.path stringByAppendingString:FFPartSuffix];
+  unlink(part.fileSystemRepresentation);
+  if (symlink(link.target.fileSystemRepresentation, part.fileSystemRepresentation) != 0) {
+    return [NSString stringWithFormat:@"the link %@ could not be made: %s", link.path,
+                                      strerror(errno)];
+  }
+  lchown(part.fileSystemRepresentation, 0, 0);
+  lchmod(part.fileSystemRepresentation, FFLinkMode);
+  if (rename(part.fileSystemRepresentation, link.path.fileSystemRepresentation) != 0) {
+    NSString *problem = [NSString stringWithFormat:@"the new link could not be named %@: %s",
+                                                   link.path, strerror(errno)];
+    unlink(part.fileSystemRepresentation);
+    return problem;
+  }
+  return FFLinkIsInPlace(link)
+           ? nil
+           : [NSString stringWithFormat:@"the link %@ did not come out as listed", link.path];
 }
 
 static void FFRestartPrograms(NSArray *programs) {
@@ -199,28 +266,217 @@ static int FFLoadedTrustStore(void) {
   return found;
 }
 
+static NSString *FFRun(NSString *program, NSArray<NSString *> *arguments, NSTimeInterval limit,
+                       int *status, NSString **output) {
+  int pipes[2];
+  if (pipe(pipes) != 0) {
+    return [NSString stringWithFormat:@"could not be started: %s", strerror(errno)];
+  }
+  posix_spawn_file_actions_t actions;
+  posix_spawn_file_actions_init(&actions);
+  posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+  posix_spawn_file_actions_adddup2(&actions, pipes[1], STDOUT_FILENO);
+  posix_spawn_file_actions_adddup2(&actions, pipes[1], STDERR_FILENO);
+  posix_spawn_file_actions_addclose(&actions, pipes[0]);
+  posix_spawn_file_actions_addclose(&actions, pipes[1]);
+  posix_spawnattr_t attributes;
+  posix_spawnattr_init(&attributes);
+  posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP);
+  posix_spawnattr_setpgroup(&attributes, 0);
+  NSMutableArray<NSString *> *words = [NSMutableArray arrayWithObject:program];
+  [words addObjectsFromArray:arguments];
+  char **argv = calloc(words.count + 1, sizeof(char *));
+  for (NSUInteger index = 0; index < words.count; index++) {
+    argv[index] = strdup(words[index].UTF8String);
+  }
+  char *envp[] = {
+    "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "HOME=/var/root", "TMPDIR=/tmp", "TERM=dumb", NULL,
+  };
+  pid_t child = 0;
+  int failed = posix_spawn(&child, program.fileSystemRepresentation, &actions, &attributes, argv,
+                           envp);
+  for (NSUInteger index = 0; index < words.count; index++) {
+    free(argv[index]);
+  }
+  free(argv);
+  posix_spawn_file_actions_destroy(&actions);
+  posix_spawnattr_destroy(&attributes);
+  close(pipes[1]);
+  if (failed != 0) {
+    close(pipes[0]);
+    return [NSString stringWithFormat:@"could not be started: %s", strerror(failed)];
+  }
+  setpriority(PRIO_PROCESS, child, FFCheckNiceness);
+  NSMutableData *collected = [NSMutableData new];
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:limit];
+  BOOL ended = NO;
+  BOOL late = NO;
+  char *buffer = malloc(FFChunk);
+  while (!ended) {
+    if (deadline.timeIntervalSinceNow <= 0) {
+      late = YES;
+      break;
+    }
+    struct pollfd watch = {.fd = pipes[0], .events = POLLIN};
+    int ready = poll(&watch, 1, FFPollMilliseconds);
+    if (ready > 0) {
+      ssize_t got = read(pipes[0], buffer, FFChunk);
+      if (got > 0 && collected.length < FFOutputLimit) {
+        [collected appendBytes:buffer length:MIN((size_t)got, FFOutputLimit - collected.length)];
+      }
+      ended = got <= 0;
+    } else if (ready < 0 && errno != EINTR) {
+      ended = YES;
+    }
+  }
+  free(buffer);
+  close(pipes[0]);
+  int code = 0;
+  pid_t reaped = 0;
+  while (!late && (reaped = waitpid(child, &code, WNOHANG)) == 0) {
+    late = deadline.timeIntervalSinceNow <= 0;
+    if (!late) {
+      usleep(FFReapEvery);
+    }
+  }
+  if (late) {
+    kill(-child, SIGKILL);
+    kill(child, SIGKILL);
+    while (waitpid(child, &code, 0) < 0 && errno == EINTR) {
+    }
+  }
+  *output = [[NSString alloc] initWithData:collected encoding:NSUTF8StringEncoding]
+              ?: [[NSString alloc] initWithData:collected encoding:NSISOLatin1StringEncoding];
+  if (late) {
+    return [NSString stringWithFormat:@"did not finish within %.0f seconds", limit];
+  }
+  if (!WIFEXITED(code)) {
+    return [NSString stringWithFormat:@"ended by signal %d", WTERMSIG(code)];
+  }
+  *status = WEXITSTATUS(code);
+  return nil;
+}
+
+static NSString *FFShort(NSString *text) {
+  NSString *flat = [[text stringByReplacingOccurrencesOfString:@"\n" withString:@" "]
+    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+  return flat.length > FFShownOutput ? [[flat substringToIndex:FFShownOutput]
+                                         stringByAppendingString:@"…"]
+                                     : flat;
+}
+
+static NSString *FFText(id value) {
+  return [value isKindOfClass:[NSString class]] && [value length] > 0 ? value : nil;
+}
+
+static NSArray<NSString *> *FFWords(id value) {
+  NSMutableArray<NSString *> *words = [NSMutableArray new];
+  for (id each in [value isKindOfClass:[NSArray class]] ? value : @[]) {
+    if ([each isKindOfClass:[NSString class]]) {
+      [words addObject:each];
+    }
+  }
+  return words;
+}
+
+static BOOL FFIsInsideFolder(NSString *relative) {
+  if (relative.length == 0 || [relative hasPrefix:@"/"]) {
+    return NO;
+  }
+  for (NSString *part in [relative componentsSeparatedByString:@"/"]) {
+    if (part.length == 0 || [part isEqualToString:@"."] || [part isEqualToString:@".."]) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+static NSString *FFFailedTrustCheck(NSDictionary *check) {
+  int wanted = [check[@"version"] intValue];
+  int found = 0;
+  for (unsigned attempt = 0; attempt < FFCheckTries && found != wanted; attempt++) {
+    if (attempt > 0) {
+      sleep(1);
+    }
+    found = FFLoadedTrustStore();
+  }
+  if (found != wanted) {
+    return [NSString stringWithFormat:@"iOS says the certificates it trusts are version %d, "
+                                      @"not %d",
+                                      found, wanted];
+  }
+  FFSay(@"iOS has loaded the certificates it trusts as version %d.", found);
+  return nil;
+}
+
 static NSString *FFFailedCheck(FFPatch *patch) {
   for (NSDictionary *check in patch.checks) {
     NSString *kind = [check[@"kind"] description];
-    if (![kind isEqualToString:FFCheckTrustStore]) {
+    if ([kind isEqualToString:FFCheckTrustStore]) {
+      NSString *problem = FFFailedTrustCheck(check);
+      if (problem != nil) {
+        return problem;
+      }
+      continue;
+    }
+    NSString *program = nil;
+    NSArray<NSString *> *arguments = @[];
+    NSString *named = nil;
+    NSTimeInterval limit = FFRunLimit;
+    if ([kind isEqualToString:FFCheckRuns]) {
+      program = FFText(check[@"program"]);
+      arguments = FFWords(check[@"arguments"]);
+      named = [[@[ program.lastPathComponent ?: @"?" ] arrayByAddingObjectsFromArray:arguments]
+        componentsJoinedByString:@" "];
+    } else if ([kind isEqualToString:FFCheckScript]) {
+      NSString *script = FFText(check[@"path"]);
+      if (!FFIsInsideFolder(script)) {
+        return @"a check names a script outside the upgrade's folder";
+      }
+      program = FFShell;
+      arguments = @[ [patch.folder stringByAppendingPathComponent:script] ];
+      named = script;
+      limit = FFScriptLimit;
+    } else if ([kind isEqualToString:FFCheckLoads]) {
+      NSString *library = FFText(check[@"library"]);
+      NSString *symbol = FFText(check[@"symbol"]);
+      if (library == nil || symbol == nil) {
+        return @"a check of a library does not name the library and a symbol";
+      }
+      NSString *how = [check[@"call"] isEqual:@NO]          ? FFLoadsExists
+                      : [check[@"variable"] boolValue] ? FFLoadsVariable
+                                                       : FFLoadsCall;
+      program = FFHelperProgram;
+      arguments = @[ FFListPatches, FFLoadsVerb, library, symbol, how ];
+      named = [NSString stringWithFormat:@"%@ in %@", symbol, library.lastPathComponent];
+      limit = FFLoadLimit;
+    } else {
       return [NSString stringWithFormat:@"this version of Fleet Finch does not know its check "
                                         @"“%@”",
                                         kind];
     }
-    int wanted = [check[@"version"] intValue];
-    int found = 0;
-    for (unsigned attempt = 0; attempt < FFCheckTries && found != wanted; attempt++) {
-      if (attempt > 0) {
-        sleep(1);
-      }
-      found = FFLoadedTrustStore();
+    if (program == nil) {
+      return @"a check does not name the program it runs";
     }
-    if (found != wanted) {
-      return [NSString stringWithFormat:@"iOS says the certificates it trusts are version %d, "
-                                        @"not %d",
-                                        found, wanted];
+    int status = -1;
+    NSString *output = @"";
+    NSString *problem = FFRun(program, arguments, limit, &status, &output);
+    int wanted = [check[@"status"] respondsToSelector:@selector(intValue)]
+                   ? [check[@"status"] intValue]
+                   : 0;
+    NSString *prints = FFText(check[@"prints"]);
+    if (problem == nil && status != wanted) {
+      problem = [NSString stringWithFormat:@"ended with status %d, not %d", status, wanted];
     }
-    FFSay(@"iOS has loaded the certificates it trusts as version %d.", found);
+    if (problem == nil && prints != nil && [output rangeOfString:prints].location == NSNotFound) {
+      problem = [NSString stringWithFormat:@"did not print “%@”", prints];
+    }
+    if (problem != nil) {
+      NSString *said = output.length > 0 ? [@"; it said: " stringByAppendingString:FFShort(output)]
+                                         : @"";
+      return [NSString stringWithFormat:@"its check “%@” %@%@", named, problem, said];
+    }
+    FFSay(@"Check passed: %@.", named);
   }
   return nil;
 }
@@ -234,8 +490,78 @@ static NSMutableDictionary *FFEntryOf(NSMutableDictionary *record, NSString *pat
   return nil;
 }
 
+static NSString *FFKeepOld(FFPatch *patch, NSString *path, NSString *kind,
+                           NSMutableDictionary *record, NSMutableDictionary *journal) {
+  if (FFEntryOf(record, path) != nil) {
+    return nil;
+  }
+  struct stat info;
+  BOOL had = lstat(path.fileSystemRepresentation, &info) == 0;
+  if (had && S_ISDIR(info.st_mode)) {
+    return [NSString stringWithFormat:@"%@ is a folder", path];
+  }
+  if (had && !S_ISREG(info.st_mode) && !S_ISLNK(info.st_mode)) {
+    return [NSString stringWithFormat:@"%@ is neither a file nor a link", path];
+  }
+  NSString *problem = nil;
+  if (had) {
+    NSString *kept = FFKeptCopy(patch.identifier, patch.version, path);
+    [[NSFileManager defaultManager] removeItemAtPath:kept error:NULL];
+    problem = FFCopyTree(path, kept);
+  } else if (![kind isEqualToString:FFEntryRemove]) {
+    problem = FFMakeFolders(path.stringByDeletingLastPathComponent, record[@"made"]);
+  }
+  if (problem != nil) {
+    return problem;
+  }
+  [record[@"files"] addObject:[@{@"path" : path, @"had" : @(had), @"kind" : kind} mutableCopy]];
+  return FFWritePatchJournal(journal) ? nil : @"its record could not be written";
+}
+
+static NSString *FFMissingNeed(FFPatch *patch, NSDictionary *journal,
+                               NSArray<FFPatch *> *bundled, NSArray<FFPatch *> *before) {
+  for (NSString *need in patch.needs) {
+    FFPatch *needed = nil;
+    for (FFPatch *each in bundled) {
+      needed = [each.identifier isEqualToString:need] ? each : needed;
+    }
+    if (needed == nil) {
+      return [NSString stringWithFormat:@"%@ needs %@, which did not come with this version",
+                                        patch.name, need];
+    }
+    if (!FFPatchIsInstalled(journal, needed) && ![before containsObject:needed]) {
+      return [NSString stringWithFormat:@"%@ needs %@, which is not installed", patch.name,
+                                        needed.name];
+    }
+  }
+  return nil;
+}
+
+static void FFRefreshProvides(void) {
+  NSString *problem =
+    FFRefreshBaseVersions(FFPatchedVersions(FFBundledPatches(), FFReadPatchJournal()));
+  if (problem != nil) {
+    FFSay(@"dpkg's entry for what Fleet Finch keeps still names the earlier versions: %@.",
+          problem);
+  }
+}
+
+static NSString *FFChangedHere(FFPatch *patch, NSDictionary *record) {
+  for (FFPatchFile *file in patch.files) {
+    if (file.expects.count == 0 || FFEntryOf((NSMutableDictionary *)record, file.path) != nil) {
+      continue;
+    }
+    NSString *here = FFDigestOfFile(file.path);
+    if (here != nil && ![file.expects containsObject:here] && ![here isEqualToString:file.digest]) {
+      return [NSString stringWithFormat:@"%@ has been changed on this device, and the upgrade "
+                                        @"replaces it only as it came; nothing was changed",
+                                        file.path];
+    }
+  }
+  return nil;
+}
+
 static NSString *FFInstallOne(FFPatch *patch) {
-  NSFileManager *manager = [NSFileManager defaultManager];
   uint64_t bytes = 0;
   for (FFPatchFile *file in patch.files) {
     if (![FFDigestOfFile(file.source) isEqualToString:file.digest]) {
@@ -250,7 +576,15 @@ static NSString *FFInstallOne(FFPatch *patch) {
                                       FFFormatBytes(bytes)];
   }
   NSMutableDictionary *journal = FFPatchJournal();
+  NSString *missing = FFMissingNeed(patch, journal, FFBundledPatches(), @[]);
+  if (missing != nil) {
+    return missing;
+  }
   NSMutableDictionary *record = FFOpenRecord(journal, patch.identifier);
+  NSString *changed = FFChangedHere(patch, record[@"at"] == nil ? record : nil);
+  if (changed != nil) {
+    return changed;
+  }
   if (record == nil || record[@"at"] != nil) {
     record = [NSMutableDictionary new];
     record[@"id"] = patch.identifier;
@@ -267,30 +601,34 @@ static NSString *FFInstallOne(FFPatch *patch) {
     return @"its record could not be written";
   }
   for (FFPatchFile *file in patch.files) {
-    if (FFEntryOf(record, file.path) == nil) {
-      struct stat info;
-      BOOL had = lstat(file.path.fileSystemRepresentation, &info) == 0;
-      if (had && !S_ISREG(info.st_mode)) {
-        return [NSString stringWithFormat:@"%@ is not a plain file", file.path];
-      }
-      NSString *problem = nil;
-      if (had) {
-        NSString *kept = FFKeptCopy(patch.identifier, patch.version, file.path);
-        [manager removeItemAtPath:kept error:NULL];
-        problem = FFCopyTree(file.path, kept);
-      } else {
-        problem = FFMakeFolders(file.path.stringByDeletingLastPathComponent, record[@"made"]);
+    @autoreleasepool {
+      NSString *problem = FFKeepOld(patch, file.path, FFEntryFile, record, journal);
+      if (problem == nil && !FFIsInPlace(file)) {
+        problem = FFPlace(file);
       }
       if (problem != nil) {
         return problem;
       }
-      [record[@"files"] addObject:[@{@"path" : file.path, @"had" : @(had)} mutableCopy]];
-      if (!FFWritePatchJournal(journal)) {
-        return @"its record could not be written";
+    }
+  }
+  for (FFPatchLink *link in patch.links) {
+    @autoreleasepool {
+      NSString *problem = FFKeepOld(patch, link.path, FFEntryLink, record, journal);
+      if (problem == nil && !FFLinkIsInPlace(link)) {
+        problem = FFPlaceLink(link);
+      }
+      if (problem != nil) {
+        return problem;
       }
     }
-    if (!FFIsInPlace(file)) {
-      NSString *problem = FFPlace(file);
+  }
+  for (NSString *path in patch.removes) {
+    @autoreleasepool {
+      NSString *problem = FFKeepOld(patch, path, FFEntryRemove, record, journal);
+      if (problem == nil && !FFIsGone(path) && unlink(path.fileSystemRepresentation) != 0) {
+        problem = [NSString stringWithFormat:@"%@ could not be taken away: %s", path,
+                                             strerror(errno)];
+      }
       if (problem != nil) {
         return problem;
       }
@@ -306,8 +644,17 @@ static NSString *FFInstallOne(FFPatch *patch) {
       return [NSString stringWithFormat:@"%@ is not the file the upgrade put there", file.path];
     }
   }
+  for (FFPatchLink *link in patch.links) {
+    if (!FFLinkIsInPlace(link)) {
+      return [NSString stringWithFormat:@"%@ is not the link the upgrade made", link.path];
+    }
+  }
   record[@"at"] = [NSDate date];
-  return FFWritePatchJournal(journal) ? nil : @"its record could not be written";
+  if (!FFWritePatchJournal(journal)) {
+    return @"its record could not be written";
+  }
+  FFRefreshProvides();
+  return nil;
 }
 
 static NSUInteger FFUndoRecord(NSMutableDictionary *record, NSString *why,
@@ -319,7 +666,8 @@ static NSUInteger FFUndoRecord(NSMutableDictionary *record, NSString *why,
   for (NSDictionary *entry in [record[@"files"] reverseObjectEnumerator]) {
     NSString *path = entry[@"path"];
     if (![entry[@"had"] boolValue]) {
-      if (unlink(path.fileSystemRepresentation) == 0 || errno == ENOENT) {
+      if ([entry[@"kind"] isEqual:FFEntryRemove] || unlink(path.fileSystemRepresentation) == 0 ||
+          errno == ENOENT) {
         back++;
       } else {
         [problems addObject:[NSString stringWithFormat:@"%@ could not be taken away: %s", path,
@@ -375,7 +723,9 @@ static NSUInteger FFUndoPatch(NSString *identifier, NSString *why,
   if (!FFWritePatchJournal(journal)) {
     [problems addObject:@"The record of upgrades could not be written."];
   }
-  FFSay(@"Put back %@ of %@ %@ %@.", FFFiles(back), record[@"title"], record[@"version"], why);
+  FFRefreshProvides();
+  FFSay(@"Put back %@ that %@ %@ had changed %@.", FFThingsCount(back), record[@"title"],
+        record[@"version"], why);
   return back;
 }
 
@@ -403,10 +753,24 @@ static void FFTickPatches(NSString *verb, NSUInteger done, NSUInteger total, NSS
   });
 }
 
+static NSString *FFRefuseOrder(NSArray<FFPatch *> *wanted, NSDictionary *journal,
+                               NSArray<FFPatch *> *bundled) {
+  NSMutableArray<FFPatch *> *before = [NSMutableArray new];
+  for (FFPatch *patch in wanted) {
+    NSString *missing = FFMissingNeed(patch, journal, bundled, before);
+    if (missing != nil) {
+      return missing;
+    }
+    [before addObject:patch];
+  }
+  return nil;
+}
+
 int FFInstallPatches(NSArray<NSString *> *words) {
   NSDictionary *journal = FFReadPatchJournal();
+  NSArray<FFPatch *> *bundled = FFBundledPatches();
   NSMutableArray<FFPatch *> *wanted = [NSMutableArray new];
-  for (FFPatch *patch in FFBundledPatches()) {
+  for (FFPatch *patch in bundled) {
     if ((words.count == 0 || [words containsObject:patch.identifier]) &&
         !FFPatchIsInstalled(journal, patch)) {
       [wanted addObject:patch];
@@ -417,6 +781,13 @@ int FFInstallPatches(NSArray<NSString *> *words) {
     FFSay(@"%@", result);
     FFFinishPatches(FFVerbInstall, result, @[]);
     return 0;
+  }
+  NSString *order = FFRefuseOrder(wanted, journal, bundled);
+  if (order != nil) {
+    NSString *problem = [NSString stringWithFormat:@"Nothing was installed: %@.", order];
+    FFSay(@"%@", problem);
+    FFFinishPatches(FFVerbInstall, problem, @[ problem ]);
+    return 1;
   }
   if (!FFMakeSystemVolumeWritable()) {
     NSString *problem = @"The system volume is read-only on this start and could not be made "
@@ -461,9 +832,60 @@ int FFInstallPatches(NSArray<NSString *> *words) {
   return problems.count > 0 ? 1 : 0;
 }
 
+static NSSet<NSString *> *FFPathsOfRecord(NSDictionary *record) {
+  NSMutableSet<NSString *> *paths = [NSMutableSet new];
+  for (NSDictionary *entry in record[@"files"]) {
+    if ([entry isKindOfClass:[NSDictionary class]] &&
+        [entry[@"path"] isKindOfClass:[NSString class]]) {
+      [paths addObject:entry[@"path"]];
+    }
+  }
+  return paths;
+}
+
+static NSString *FFRefuseUndo(NSArray<NSString *> *wanted, NSDictionary *journal) {
+  for (FFPatch *patch in FFBundledPatches()) {
+    if ([wanted containsObject:patch.identifier] ||
+        FFPatchRecord(journal, patch.identifier) == nil) {
+      continue;
+    }
+    for (NSString *need in patch.needs) {
+      if ([wanted containsObject:need]) {
+        return [NSString stringWithFormat:@"%@ is installed and needs %@; put both back, or "
+                                          @"everything",
+                                          patch.name, need];
+      }
+    }
+  }
+  NSArray *records = journal[@"patches"];
+  for (NSUInteger index = 0; index < records.count; index++) {
+    NSDictionary *record = records[index];
+    if (record[@"undone"] != nil || ![wanted containsObject:record[@"id"]]) {
+      continue;
+    }
+    NSSet<NSString *> *paths = FFPathsOfRecord(record);
+    for (NSUInteger later = index + 1; later < records.count; later++) {
+      NSDictionary *other = records[later];
+      if (other[@"undone"] != nil || [wanted containsObject:other[@"id"]]) {
+        continue;
+      }
+      NSMutableSet<NSString *> *shared = [paths mutableCopy];
+      [shared intersectSet:FFPathsOfRecord(other)];
+      if (shared.count > 0) {
+        return [NSString stringWithFormat:@"%@ %@ changed %@ after %@ %@ did; put both back, "
+                                          @"or everything",
+                                          other[@"title"], other[@"version"], shared.anyObject,
+                                          record[@"title"], record[@"version"]];
+      }
+    }
+  }
+  return nil;
+}
+
 int FFUndoPatches(NSArray<NSString *> *words) {
+  NSDictionary *journal = FFReadPatchJournal();
   NSMutableArray<NSString *> *wanted = [NSMutableArray new];
-  for (NSDictionary *record in [FFReadPatchJournal()[@"patches"] reverseObjectEnumerator]) {
+  for (NSDictionary *record in [journal[@"patches"] reverseObjectEnumerator]) {
     NSString *identifier = record[@"id"];
     if (record[@"undone"] == nil && ![wanted containsObject:identifier] &&
         (words.count == 0 || [words containsObject:identifier])) {
@@ -475,6 +897,13 @@ int FFUndoPatches(NSArray<NSString *> *words) {
     FFSay(@"%@", result);
     FFFinishPatches(FFVerbUndo, result, @[]);
     return 0;
+  }
+  NSString *refused = FFRefuseUndo(wanted, journal);
+  if (refused != nil) {
+    NSString *problem = [NSString stringWithFormat:@"Nothing was put back: %@.", refused];
+    FFSay(@"%@", problem);
+    FFFinishPatches(FFVerbUndo, problem, @[ problem ]);
+    return 1;
   }
   if (!FFMakeSystemVolumeWritable()) {
     NSString *problem = @"The system volume is read-only on this start and could not be made "
@@ -546,6 +975,23 @@ NSString *FFPatchTrialNames(void) {
   return [names componentsJoinedByString:@", "];
 }
 
+NSString *FFPatchTrialProblem(void) {
+  NSArray<FFPatch *> *bundled = FFBundledPatches();
+  for (NSDictionary *record in FFTrialRecords(FFReadPatchJournal())) {
+    for (FFPatch *patch in bundled) {
+      if (![patch.identifier isEqual:record[@"id"]] ||
+          ![patch.version isEqual:record[@"version"]]) {
+        continue;
+      }
+      NSString *problem = FFFailedCheck(patch);
+      if (problem != nil) {
+        return [NSString stringWithFormat:@"%@ failed %@", patch.name, problem];
+      }
+    }
+  }
+  return nil;
+}
+
 void FFMarkPatchesSurvived(void) {
   NSMutableDictionary *journal = FFPatchJournal();
   NSArray<NSMutableDictionary *> *waiting = FFTrialRecords(journal);
@@ -587,8 +1033,13 @@ static void FFPrintPatches(void) {
     } else if (record[@"at"] != nil) {
       state = [NSString stringWithFormat:@"version %@ is installed", record[@"version"]];
     }
-    printf("  %-20s %s, %lu files: %s\n", patch.identifier.UTF8String, patch.name.UTF8String,
-           (unsigned long)patch.files.count, state.UTF8String);
+    NSString *files = FFCounted(patch.files.count, @"file", @"files");
+    NSString *links = patch.links.count > 0
+                        ? [@" and " stringByAppendingString:FFCounted(patch.links.count, @"link",
+                                                                       @"links")]
+                        : @"";
+    printf("  %-20s %s, %s%s: %s\n", patch.identifier.UTF8String, patch.name.UTF8String,
+           files.UTF8String, links.UTF8String, state.UTF8String);
   }
 }
 
@@ -608,22 +1059,64 @@ static int FFCheckPatches(void) {
         changed++;
       }
     }
-    for (NSDictionary *check in patch.checks) {
-      if ([check[@"kind"] isEqual:FFCheckTrustStore]) {
-        int found = FFLoadedTrustStore();
-        BOOL right = found == [check[@"version"] intValue];
-        printf("%s: iOS has loaded the certificates it trusts as version %d%s\n",
-               patch.name.UTF8String, found, right ? "" : ", which is not this upgrade's");
-        changed += right ? 0 : 1;
+    for (FFPatchLink *link in patch.links) {
+      if (!FFLinkIsInPlace(link)) {
+        printf("%s: %s is not the link the upgrade made\n", patch.name.UTF8String,
+               link.path.UTF8String);
+        changed++;
       }
     }
+    for (NSString *path in patch.removes) {
+      if (!FFIsGone(path)) {
+        printf("%s: %s, which the upgrade took away, is back\n", patch.name.UTF8String,
+               path.UTF8String);
+        changed++;
+      }
+    }
+    NSString *failed = FFFailedCheck(patch);
+    if (failed != nil) {
+      printf("%s: %s\n", patch.name.UTF8String, failed.UTF8String);
+      changed++;
+    }
     if (changed == 0) {
-      printf("%s: all %lu files are in place\n", patch.name.UTF8String,
-             (unsigned long)patch.files.count);
+      NSUInteger placed = patch.files.count + patch.links.count;
+      NSString *which =
+        placed == 1 ? @"its one file is"
+                    : [NSString stringWithFormat:@"all %lu files are", (unsigned long)placed];
+      printf("%s: %s in place and its checks pass\n", patch.name.UTF8String, which.UTF8String);
     }
     result = changed > 0 ? 1 : result;
   }
   return result;
+}
+
+static int FFLoadOne(NSArray<NSString *> *words) {
+  if (words.count != 3) {
+    fprintf(stderr, "fleetfinch: patches loads LIBRARY SYMBOL call|variable|exists\n");
+    return 2;
+  }
+  void *library = dlopen(words[0].fileSystemRepresentation, RTLD_NOW | RTLD_LOCAL);
+  if (library == NULL) {
+    printf("%s\n", dlerror());
+    return 1;
+  }
+  void *symbol = dlsym(library, words[1].UTF8String);
+  if (symbol == NULL) {
+    printf("%s has no %s\n", words[0].UTF8String, words[1].UTF8String);
+    return 1;
+  }
+  if ([words[2] isEqualToString:FFLoadsExists]) {
+    printf("%s has %s\n", words[0].UTF8String, words[1].UTF8String);
+    return 0;
+  }
+  const char *text = NULL;
+  if ([words[2] isEqualToString:FFLoadsVariable]) {
+    text = *(const char *const *)symbol;
+  } else {
+    text = ((const char *(*)(int))symbol)(0);
+  }
+  printf("%s\n", text != NULL ? text : "(nothing)");
+  return 0;
 }
 
 int FFPatchesCommand(NSArray<NSString *> *arguments) {
@@ -636,6 +1129,9 @@ int FFPatchesCommand(NSArray<NSString *> *arguments) {
   }
   if ([verb isEqualToString:@"check"]) {
     return FFCheckPatches();
+  }
+  if ([verb isEqualToString:FFLoadsVerb]) {
+    return FFLoadOne(words);
   }
   BOOL installing = [verb isEqualToString:FFVerbInstall];
   if (!installing && ![verb isEqualToString:FFVerbUndo]) {

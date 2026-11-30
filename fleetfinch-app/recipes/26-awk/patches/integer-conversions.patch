@@ -1,0 +1,58 @@
+--- a/run.c
++++ b/run.c
+@@ -1075,6 +1075,26 @@
+ 	return 0;
+ }
+ 
++static intmax_t integer_of(double d)
++{
++	if (isnan(d))
++		return 0;
++	if (d >= 0x1p63)
++		return INTMAX_MAX;
++	if (d <= -0x1p63)
++		return INTMAX_MIN;
++	return (intmax_t) d;
++}
++
++static uintmax_t unsigned_of(double d)
++{
++	if (d >= 0x1p64)
++		return UINTMAX_MAX;
++	if (d >= 0x1p63)
++		return (uintmax_t) d;
++	return (uintmax_t) integer_of(d);
++}
++
+ #define	MAXNUMSIZE	50
+ 
+ int format(char **pbuf, int *pbufsize, const char *s, Node *a)	/* printf-like conversions */
+@@ -1202,8 +1222,8 @@
+ 		case 'a':
+ 		case 'A':
+ 		case 'f':	snprintf(p, BUFSZ(p), fmt, getfval(x)); break;
+-		case 'd':	snprintf(p, BUFSZ(p), fmt, (intmax_t) getfval(x)); break;
+-		case 'u':	snprintf(p, BUFSZ(p), fmt, (uintmax_t) getfval(x)); break;
++		case 'd':	snprintf(p, BUFSZ(p), fmt, integer_of(getfval(x))); break;
++		case 'u':	snprintf(p, BUFSZ(p), fmt, unsigned_of(getfval(x))); break;
+ 
+ 		case 's': {
+ 			t = getsval(x);
+@@ -1290,7 +1310,7 @@
+ 			 * "invalid character", 0xFFFD.
+ 			 */
+ 			if (isnum(x)) {
+-				int charval = (int) getfval(x);
++				int charval = (int) integer_of(getfval(x));
+ 
+ 				if (charval != 0) {
+ 					if (charval < 128 || awk_mb_cur_max == 1)
+@@ -2134,7 +2154,7 @@
+ 		else
+ 			u = getfval(x);
+ 		tmp = u;
+-		srandom((unsigned long) u);
++		srandom((unsigned long) unsigned_of(u));
+ 		u = srand_seed;
+ 		srand_seed = tmp;
+ 		break;

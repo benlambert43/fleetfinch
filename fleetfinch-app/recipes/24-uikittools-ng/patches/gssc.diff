@@ -1,0 +1,10 @@
+--- a/mgask.m
++++ b/mgask.m
+@@ -68,7 +68,6 @@
+ 			gssc = plist = quiet = true;
+ 			json = false;
+ 		}
+-		fprintf(stderr, "The gssc utility is deprecated.\nPlease use mgask(1)\n");
+ 	}
+ 
+ 	enum options {

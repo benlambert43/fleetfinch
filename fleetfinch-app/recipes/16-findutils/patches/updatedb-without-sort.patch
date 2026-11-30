@@ -1,0 +1,16 @@
+--- a/locate/updatedb.sh
++++ b/locate/updatedb.sh
+@@ -106,7 +106,12 @@
+ esac
+ 
+ 
+-if @SORT_SUPPORTS_Z@
++if test ! -x @SORT@
++then
++    sort="/bin/cat"
++    print_option="-print0"
++    frcode_options="$frcode_options -0"
++elif @SORT_SUPPORTS_Z@
+ then
+     sort="@SORT@ -z"
+     print_option="-print0"

@@ -1,0 +1,11 @@
+--- a/src/dpkg-maintscript-helper.sh
++++ b/src/dpkg-maintscript-helper.sh
+@@ -612,7 +612,7 @@
+ set -e
+ 
+ version="unknown"
+-DPKG_ROOT=${DPKG_ROOT:+$(realpath "$DPKG_ROOT")}
++DPKG_ROOT=${DPKG_ROOT:+$(cd -P -- "$DPKG_ROOT" && pwd -P)}
+ # Remove default root dir.
+ if [ "$DPKG_ROOT" = "/" ]; then
+   DPKG_ROOT=""

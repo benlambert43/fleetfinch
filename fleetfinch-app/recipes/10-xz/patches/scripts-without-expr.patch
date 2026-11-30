@@ -1,0 +1,56 @@
+--- a/src/scripts/xzdiff.in
++++ b/src/scripts/xzdiff.in
+@@ -95,16 +95,18 @@
+   # The FILE variable is used with eval, and shellcheck doesn't see that.
+   # shellcheck disable=SC2034
+   case $1 in
+-    *[-.][zZ] | *_z | *[-.][gx]z | *[-.]bz2 | *[-.]lzma | *[-.]lz | *[-.]lzo | *[-.]zst | *[-.]lz4)
+-      FILE=`LC_ALL=C expr "X$1" : 'X\(.*\)[-.][abglmostxzZ24]*$'`;;
++    *[-.][zZ] | *[-.][gx]z | *[-.]bz2 | *[-.]lzma | *[-.]lz | *[-.]lzo | *[-.]zst | *[-.]lz4)
++      FILE=${1%[-.]*};;
++    *_z)
++      FILE=${1%_z};;
+     *.t[abglx]z)
+-      FILE=`LC_ALL=C expr "X$1" : 'X\(.*[-.]t\)[abglx]z$'`ar;;
++      FILE=${1%[abglx]z}ar;;
+     *.tbz2)
+-      FILE=`LC_ALL=C expr "X$1" : 'X\(.*[-.]t\)bz2$'`ar;;
++      FILE=${1%bz2}ar;;
+     *.tzo)
+-      FILE=`LC_ALL=C expr "X$1" : 'X\(.*[-.]t\)zo$'`ar;;
++      FILE=${1%zo}ar;;
+     *.tzst)
+-      FILE=`LC_ALL=C expr "X$1" : 'X\(.*[-.]t\)zst$'`ar;;
++      FILE=${1%zst}ar;;
+   esac
+   xz_status=$(
+     exec 4>&1
+@@ -145,7 +147,9 @@
+                 eval "$cmp" /dev/fd/5 - >&3) 5<&0
+             )
+           else
+-            F=`LC_ALL=C expr "/$2" : '.*/\(.*\)[-.][ablmotxz2]*$'` || F=$prog
++            F=${2##*/}
++            F=${F%[-.]*}
++            case $F in '' | . | ..) F=$prog;; esac
+             tmp=
+             trap '
+               test -n "$tmp" && rm -rf "$tmp"
+--- a/src/scripts/xzgrep.in
++++ b/src/scripts/xzgrep.in
+@@ -85,10 +85,12 @@
+     # For example, "grep -25F" is equivalent to "grep -C25 -F". If only
+     # digits are specified like "grep -25" we don't get here because the
+     # above pattern in the case-statement doesn't match such strings.
+-    arg2=-\'$(LC_ALL=C expr "X${option}X" : 'X-.[0-9]*\(.*\)' |
+-                LC_ALL=C sed "$escape")
++    rest=${option#-?}
++    digits=${rest%%[!0123456789]*}
++    rest=${rest#"$digits"}
++    arg2=-\'$(printf '%sX\n' "$rest" | LC_ALL=C sed "$escape")
+     eval "set -- $arg2 "'${1+"$@"}'
+-    option=$(LC_ALL=C expr "X$option" : 'X\(-.[0-9]*\)');;
++    option=${option%"$rest"};;
+   (--binary-*=* | --[lm]a*=* | --reg*=*)
+     # These options require an argument and an argument has been provided
+     # with the --foo=argument syntax. All is good.

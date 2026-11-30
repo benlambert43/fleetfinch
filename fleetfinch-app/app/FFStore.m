@@ -304,12 +304,15 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   reading.waiting = waiting;
   reading.lift = FFLiftSummary();
   reading.dependencies = FFDependencyStock(reading.components);
-  reading.versions = FFVersionsHere(reading.lift[@"packages"]);
+  reading.patches = FFPatchStock();
+  reading.patchJournal = FFReadPatchJournal();
+  NSMutableDictionary<NSString *, NSString *> *versions =
+    [FFVersionsHere(reading.lift[@"packages"]) mutableCopy];
+  [versions addEntriesFromDictionary:FFPatchedVersions(reading.patches, reading.patchJournal)];
+  reading.versions = versions;
   reading.build = FFSystemBuild();
   reading.systemVersions =
     FFSystemVersions(reading.dependencies, reading.build, reading.versions);
-  reading.patches = FFPatchStock();
-  reading.patchJournal = FFReadPatchJournal();
   return reading;
 }
 

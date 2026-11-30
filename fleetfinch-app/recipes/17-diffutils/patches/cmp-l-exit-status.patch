@@ -1,0 +1,19 @@
+--- a/src/cmp.c
++++ b/src/cmp.c
+@@ -479,6 +479,7 @@
+   intmax_t line_number = 1;	/* Line number (1...) of difference. */
+   intmax_t byte_number = 1;	/* Byte number (1...) of difference. */
+   intmax_t remaining = bytes;	/* Remaining bytes to compare, or -1.  */
++  int differing = 0;
+ 
+   while (true)
+     {
+@@ -526,8 +527,6 @@
+           at_line_start = buf0[first_diff - 1] == '\n';
+         }
+ 
+-      int differing = 0;
+-
+       if (first_diff < smaller)
+         {
+ 	  switch (offset_width)

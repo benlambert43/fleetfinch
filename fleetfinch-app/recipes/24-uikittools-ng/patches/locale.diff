@@ -1,0 +1,19 @@
+--- a/info/locale.m
++++ b/info/locale.m
+@@ -78,13 +78,13 @@
+ 			out = [locale localeIdentifier];
+ 			break;
+ 		case LANGUAGE:
+-			out = [locale languageCode];
++			out = [locale objectForKey:NSLocaleLanguageCode];
+ 			break;
+ 		case COUNTRY:
+-			out = [locale countryCode];
++			out = [locale objectForKey:NSLocaleCountryCode];
+ 			break;
+ 		case VARIANT:
+-			out = [locale variantCode];
++			out = [locale objectForKey:NSLocaleVariantCode];
+ 			break;
+ 	}
+ 

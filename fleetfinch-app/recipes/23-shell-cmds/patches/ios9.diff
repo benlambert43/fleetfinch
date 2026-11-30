@@ -1,0 +1,143 @@
+--- a/killall/killall.c
++++ b/killall/killall.c
+@@ -36,7 +36,6 @@
+ #endif /* !__APPLE__ */
+ #include <sys/stat.h>
+ #include <sys/uio.h>
+-#include <sys/user.h>
+ #include <sys/sysctl.h>
+ #include <fcntl.h>
+ #include <dirent.h>
+--- a/time/time.c
++++ b/time/time.c
+@@ -51,8 +51,8 @@
+ 
+ #include <err.h>
+ #include <errno.h>
++#include <fcntl.h>
+ #include <inttypes.h>
+-#include <libproc.h>
+ #include <locale.h>
+ #include <signal.h>
+ #include <stdbool.h>
+@@ -64,6 +64,7 @@
+ #include <unistd.h>
+ 
+ static int getstathz(void);
++static int monotonic(struct timespec *);
+ static void humantime(FILE *, long, long);
+ static void showtime(FILE *, struct timespec *, struct timespec *,
+     struct rusage *);
+@@ -107,14 +108,13 @@
+ int
+ main(int argc, char **argv)
+ {
+-	int aflag, ch, lflag, status, rusage_ret = -1;
++	int aflag, ch, lflag, status;
+ 	int exitonsig;
+ #ifndef __APPLE__
+ 	pid_t pid;
+ #endif
+ 	struct rlimit rl;
+ 	struct rusage ru;
+-	struct rusage_info_v4 ruinfo;
+ 	sigset_t sigmask, suspmask, origmask;
+ 	struct timespec after;
+ 	char *ofn = NULL;
+@@ -173,6 +173,7 @@
+ 	if (ofn) {
+ 	        if ((out = fopen(ofn, aflag ? "ae" : "we")) == NULL)
+ 		        err(1, "%s", ofn);
++		(void)fcntl(fileno(out), F_SETFD, FD_CLOEXEC);
+ 		setvbuf(out, (char *)NULL, _IONBF, (size_t)0);
+ 	}
+ 
+@@ -187,8 +188,8 @@
+ 		sigquit_ignored = osa.sa_handler == SIG_IGN;
+ #endif
+ 
+-	if (clock_gettime(CLOCK_MONOTONIC, &before_ts))
+-		err(1, "clock_gettime");
++	if (monotonic(&before_ts))
++		err(1, "kern.boottime");
+ 	/*
+ 	 * NB: Don't add anything between these two lines -- measurement is
+ 	 * happening now.
+@@ -229,8 +230,8 @@
+ 	while (child_running) {
+ 		if (siginfo_recvd) {
+ 			siginfo_recvd = 0;
+-			if (clock_gettime(CLOCK_MONOTONIC, &after))
+-				err(1, "clock_gettime");
++			if (monotonic(&after))
++				err(1, "kern.boottime");
+ 			getrusage(RUSAGE_CHILDREN, &ru);
+ 			showtime(stdout, &before_ts, &after, &ru);
+ 		}
+@@ -244,11 +245,8 @@
+ 	 * minimize what's added between these statements to preserve the
+ 	 * accuracy of the time measurement.
+ 	 */
+-	if (clock_gettime(CLOCK_MONOTONIC, &after))
+-		err(1, "clock_gettime");
+-	if (lflag) {
+-		rusage_ret = proc_pid_rusage(pid, RUSAGE_INFO_V4, (void **)&ruinfo);
+-	}
++	if (monotonic(&after))
++		err(1, "kern.boottime");
+ 	while (wait4(pid, &status, 0, &ru) != pid) {
+ 	}
+ 	if ( ! WIFEXITED(status))
+@@ -297,22 +295,6 @@
+ 			ru.ru_nvcsw, "voluntary context switches");
+ 		fprintf(out, "%20ld  %s\n",
+ 			ru.ru_nivcsw, "involuntary context switches");
+-
+-		if (rusage_ret >= 0) {
+-			if (ruinfo.ri_instructions > 0) {
+-				fprintf(out, "%20" PRIu64 "  %s\n", ruinfo.ri_instructions,
+-					"instructions retired");
+-			}
+-			if (ruinfo.ri_cycles > 0) {
+-				fprintf(out, "%20" PRIu64 "  %s\n", ruinfo.ri_cycles,
+-					"cycles elapsed");
+-			}
+-			if (ruinfo.ri_lifetime_max_phys_footprint > 0) {
+-				fprintf(out, "%20" PRIu64 "  %s\n",
+-					ruinfo.ri_lifetime_max_phys_footprint,
+-					"peak memory footprint");
+-			}
+-		}
+ 	}
+ 	/*
+ 	 * If the child has exited on a signal, exit on the same
+@@ -340,6 +322,29 @@
+ 	exit(1);
+ }
+ 
++static int
++monotonic(struct timespec *ts)
++{
++	int mib[2] = { CTL_KERN, KERN_BOOTTIME };
++	struct timeval boot, again, now;
++	size_t size;
++
++	do {
++		size = sizeof(boot);
++		if (sysctl(mib, 2, &boot, &size, NULL, 0) == -1)
++			return (-1);
++		if (gettimeofday(&now, NULL) == -1)
++			return (-1);
++		size = sizeof(again);
++		if (sysctl(mib, 2, &again, &size, NULL, 0) == -1)
++			return (-1);
++	} while (timercmp(&boot, &again, !=));
++	timersub(&now, &boot, &now);
++	ts->tv_sec = now.tv_sec;
++	ts->tv_nsec = now.tv_usec * 1000;
++	return (0);
++}
++
+ /*
+  * Return the frequency of the kernel's statistics clock.
+  */

@@ -1137,6 +1137,7 @@ static void FFAfterRestart(void) {
     NSDictionary *patched = FFPatchTrialReach();
     if (patched != nil) {
       missing = missing ?: FFReachMissing(patched, now);
+      missing = missing ?: FFPatchTrialProblem();
     }
     if (missing == nil) {
       for (NSMutableDictionary *batch in waiting) {

@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+{
+  printf '%s' "$DPKG_MAINTSCRIPT_NAME"
+  printf ' [%s]' "$@"
+  echo
+} >> "$DPKG_ROOT/fleetfinch-dpkg-check.log"

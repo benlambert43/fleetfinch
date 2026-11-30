@@ -1,0 +1,162 @@
+--- a/openpam/lib/openpam_configure.c
++++ b/openpam/lib/openpam_configure.c
+@@ -42,7 +42,6 @@
+ #include <string.h>
+ #include <unistd.h>
+ 
+-#include <System/sys/codesign.h>	/* csops() */
+ #include <security/pam_appl.h>
+ 
+ #include "openpam_impl.h"
+--- a/openpam/lib/openpam_dynamic.c
++++ b/openpam/lib/openpam_dynamic.c
+@@ -38,14 +38,15 @@
+ #include <assert.h>
+ #include <dlfcn.h>
+ #include <errno.h>
++#include <fcntl.h>
++#include <stdbool.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <unistd.h>
+ 
+ #include <dispatch/dispatch.h>
+-#include <mach-o/dyld_priv.h>
+ #include <security/pam_appl.h>
+-#include <System/sys/codesign.h>
+ 
+ #include "openpam_impl.h"
+ 
+@@ -58,7 +59,6 @@
+  * OpenPAM internal
+  *
+  * Attempt to dynamically load a module.
+- * Disable LV on the process if necessary.
+  *
+  * Return values
+  * Pointer		errno
+@@ -69,13 +69,6 @@
+ static void *
+ openpam_dlopen(const char *path, int mode)
+ {
+-	/* Fast path: dyld shared cache. */
+-	if (_dyld_shared_cache_contains_path(path)) {
+-		errno = 0;
+-		return dlopen(path, mode);
+-	}
+-
+-	/* Slow path: check file on disk. */
+ 	if (faccessat(AT_FDCWD, path, R_OK, AT_EACCESS) != 0) {
+ 		/* errno populated by faccessat() and returned to caller. */
+ 		return NULL;
+@@ -87,40 +80,8 @@
+ 		return dlh;
+ 	}
+ 
+-	/*
+-	 * The module exists and is readable, but failed to load.
+-	 * If library validation is enabled, try disabling it and then try again.
+-	 */
+-	int   csflags = 0;
+-	pid_t pid     = getpid();
+-	csops(pid, CS_OPS_STATUS, &csflags, sizeof(csflags));
+-	if ((csflags & CS_INSTALLER) != 0) {
+-		/* Installers cannot disable LV (rdar://99454346). */
+-		errno = ENOTRECOVERABLE;
+-		return NULL;
+-	}
+-	if ((csflags & (CS_FORCED_LV | CS_REQUIRE_LV)) == 0) {
+-		/* LV is already disabled. */
+-		errno = ECANCELED;
+-		return NULL;
+-	}
+-	int rv = csops(getpid(), CS_OPS_CLEAR_LV, NULL, 0);
+-	if (rv != 0) {
+-		openpam_log(PAM_LOG_ERROR, "csops(CS_OPS_CLEAR_LV) failed: %d", rv);
+-		errno = ENOTSUP;
+-		return NULL;
+-	}
+-	
+-	dlh = dlopen(path, mode);
+-	if (dlh == NULL) {
+-		/* Failed to load even with LV disabled: re-enable LV. */
+-		csflags = CS_REQUIRE_LV;
+-		csops(pid, CS_OPS_SET_STATUS, &csflags, sizeof(csflags));
+-		errno = EINVAL;
+-	}
+-
+-	errno = 0;
+-	return dlh;
++	errno = ECANCELED;
++	return NULL;
+ }
+ 
+ 
+@@ -167,7 +128,6 @@
+  * OpenPAM internal
+  *
+  * Locate a dynamically linked module.
+- * Prefer a module matching the current major version, otherwise fall back to the unversioned one.
+  */
+ 
+ static bool
+@@ -176,22 +136,10 @@
+ 	char *vpath = NULL;
+ 	bool loaded = false;
+ 
+-	/* Try versioned module first. */
+ 	if (asprintf(&vpath, "%s%s.%d", prefix, path, LIB_MAJ) < 0)
+ 		return false;
+ 
+ 	loaded = openpam_dynamic_load_single(vpath, module);
+-	if (!loaded) {
+-		/* dlopen() + LV disable failure in installer? */
+-		if (errno == ENOTRECOVERABLE)
+-			goto bail;
+-	
+-		/* Try again with unversioned module: remove LIB_MAJ. */
+-		*strrchr(vpath, '.') = '\0';
+-		loaded = openpam_dynamic_load_single(vpath, module);
+-	}
+-
+-bail:
+ 	FREE(vpath);
+ 	return loaded;
+ }
+@@ -242,8 +190,6 @@
+ 			for (i = 0; pam_search_paths[i] != NULL; i++) {
+ 				if (openpam_dynamic_load(pam_search_paths[i], path, module))
+ 					return module;
+-				if (errno == ENOTRECOVERABLE)
+-					goto no_module;
+ 			}
+ 		}
+ 	} else {
+--- a/openpam/lib/pam_start.c
++++ b/openpam/lib/pam_start.c
+@@ -39,7 +39,6 @@
+ #include <stdlib.h>
+ #include <unistd.h>		/* getpid() */
+ 
+-#include <System/sys/codesign.h>	/* csops() */
+ #include <security/pam_appl.h>
+ 
+ #include "openpam_impl.h"
+@@ -71,16 +70,6 @@
+ 		goto fail;
+ 
+ 	r = openpam_configure(ph, service);
+-	if (r == PAM_SYSTEM_ERR && errno == ENOTRECOVERABLE) {
+-		/* rdar://99495325 (pam_start should not fail because CS_OPS_CLEAR_LV is rejected) */
+-		int   csflags = 0;
+-		pid_t pid     = getpid();
+-		csops(pid, CS_OPS_STATUS, &csflags, sizeof(csflags));
+-		if ((csflags & CS_INSTALLER) != 0) {
+-			/* Attempt to load a hard-coded Apple-only (stock) macOS chain. */
+-			r = openpam_configure_apple(ph, service);
+-		}
+-	}
+ 	if (r != PAM_SUCCESS)
+ 		goto fail;
+ 

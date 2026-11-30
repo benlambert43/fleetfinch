@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>awk</string>
+	<key>title</key>
+	<string>awk</string>
+	<key>version</key>
+	<string>20261106</string>
+	<key>about</key>
+	<string>The One True Awk, release 20261106, as /usr/bin/awk, where macOS keeps its awk. The device had no awk before, and nothing else is added. iOS has no locale data, so awk works a byte at a time, as in the C locale: length counts bytes, and toupper and tolower change only ASCII letters. system(), getline from a command and printing to a command run the command with /bin/sh. Three small changes make it answer as awk does elsewhere: printf's integer conversions and srand turn a number into a 64-bit integer first, taking the nearest one for a number beyond that range and, where an unsigned value is wanted, the two's complement of a negative number, where the armv7 processor would make other values of them; log, exp and ^ warn of results out of range, which iOS's maths library does not signal; and arithmetic keeps numbers below the normal range and the sign of NaN. Its main thread has 8 MB of stack, as on macOS, rather than iOS's 1 MB, so that functions can recurse as deeply as they can there.</string>
+	<key>source</key>
+	<string>awk-20261106.tar.gz, https://github.com/onetrueawk/awk; its grammar made with byacc-20260126.tgz, https://invisible-island.net/byacc/</string>
+	<key>needs</key>
+	<array/>
+	<key>upgrades</key>
+	<array/>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/awk</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>225904</integer>
+			<key>sha256</key>
+			<string>7059b74120c1201e60a5eb89ecc4a97bd1b8f60e870fb20e755a70e72babfe1f</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array/>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/usr/bin/awk</string>
+			<key>arguments</key>
+			<array>
+				<string>--version</string>
+			</array>
+			<key>prints</key>
+			<string>awk version 20261106</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/one-liners.sh</string>
+			<key>prints</key>
+			<string>awk one-liners passed</string>
+		</dict>
+	</array>
+</dict>
+</plist>

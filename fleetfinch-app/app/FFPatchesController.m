@@ -158,7 +158,8 @@ static NSString *FFAboutSystem(FFDependencyList *list, NSString *build) {
       store.patches.count == 0
         ? @"No upgrade came with this version of Fleet Finch."
         : @"Every upgrade that came with this version of Fleet Finch is installed. A row that "
-          @"is still highlighted has no upgrade yet.";
+          @"is still highlighted is software these upgrades do not replace, such as iOS's own "
+          @"copies of its libraries.";
     [self tell:@"Nothing to install" message:message];
     return;
   }
@@ -236,8 +237,9 @@ static NSString *FFAboutSystem(FFDependencyList *list, NSString *build) {
   NSString *message =
     problems.count > 0
       ? [problems componentsJoinedByString:@"\n\n"]
-      : @"After the next restart Fleet Finch checks that the device can still be reached, and "
-        @"puts back what was installed if it cannot.";
+      : @"After the next restart Fleet Finch checks that the device can still be reached and "
+        @"that each upgrade still passes its own checks, and puts back what was installed if "
+        @"not.";
   [self tell:result message:message];
 }
 
@@ -317,8 +319,8 @@ static NSString *FFAboutSystem(FFDependencyList *list, NSString *build) {
     sectionWithTitle:@"Upgrades in This Version"
                 rows:rows
               footer:@"Install all upgrades installs these one at a time, in this order, and "
-                     @"keeps what each one replaces. A row of the charts below stays highlighted "
-                     @"until an upgrade for it has been made."];
+                     @"keeps what each one replaces. Once one is installed, the rows of the "
+                     @"charts below that it upgrades show its version."];
 }
 
 - (NSArray<FFSection *> *)buildSections {

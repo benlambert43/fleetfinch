@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>findutils</string>
+	<key>title</key>
+	<string>findutils</string>
+	<key>version</key>
+	<string>4.11.0</string>
+	<key>about</key>
+	<string>GNU findutils 4.11.0 in place of 4.2.33: find, xargs, locate and updatedb in /usr/bin and frcode in /usr/libexec. updatedb writes its LOCATE02 database to /var/cache/findutils/locatedb as before, sorted with sort -z once the coreutils upgrade has put sort on the device and unsorted while it has none, and the old code and bigram, which findutils no longer has, stay in /usr/libexec.</string>
+	<key>source</key>
+	<string>findutils-4.11.0.tar.xz, https://www.gnu.org/software/findutils/</string>
+	<key>needs</key>
+	<array/>
+	<key>upgrades</key>
+	<array>
+		<string>findutils</string>
+	</array>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/find</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>268528</integer>
+			<key>sha256</key>
+			<string>63a8a2563e4088dec2553c60da9c7a43c99d987cf1448e341067d754fe7a17c4</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/locate</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>176752</integer>
+			<key>sha256</key>
+			<string>2e447b7bc742772819a48b9a3ba3ca66bc3d275c1573dd95e7d98d9812c3eed4</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/xargs</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>91712</integer>
+			<key>sha256</key>
+			<string>be31ccf899fcecffd3be732df39161d6eafd2a36b456dd7ef6835936c1c131c0</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/libexec/frcode</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>72224</integer>
+			<key>sha256</key>
+			<string>ed576a065a754d5fad8034d01930a382e90a2c0dba6457ba589d6366e82f5397</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/updatedb</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>9229</integer>
+			<key>sha256</key>
+			<string>e7d7256a8f0e24665620cb4a90f171c9d1e5ce58632240e4abf1a18a2299a9b5</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array/>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/usr/bin/find</string>
+			<key>arguments</key>
+			<array>
+				<string>--version</string>
+			</array>
+			<key>prints</key>
+			<string>find (GNU findutils) 4.11.0</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/usr/bin/find</string>
+			<key>arguments</key>
+			<array>
+				<string>/tmp</string>
+				<string>-maxdepth</string>
+				<string>0</string>
+				<string>-printf</string>
+				<string>%y%Y %p %l\n</string>
+			</array>
+			<key>prints</key>
+			<string>ld /tmp private/var/tmp</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/walk.sh</string>
+			<key>prints</key>
+			<string>findutils check passed</string>
+		</dict>
+	</array>
+</dict>
+</plist>

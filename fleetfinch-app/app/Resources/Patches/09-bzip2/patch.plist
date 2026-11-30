@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>bzip2</string>
+	<key>title</key>
+	<string>bzip2</string>
+	<key>version</key>
+	<string>1.0.8</string>
+	<key>about</key>
+	<string>bzip2 1.0.8: the bzip2 and bzip2recover programs in /bin, with bunzip2 and bzcat as links to bzip2, and libbz2 1.0.8 as a library of its own name in /usr/lib/fleetfinch, which the new bzip2 and the upgraded dpkg link. iOS keeps its libbz2 1.0.6 inside the shared library cache, where Apple's programs and the old dpkg-deb go on using it, and the old links to it in /usr/lib stay as they are.</string>
+	<key>source</key>
+	<string>bzip2-1.0.8.tar.gz, https://sourceware.org/bzip2</string>
+	<key>needs</key>
+	<array/>
+	<key>upgrades</key>
+	<array>
+		<string>bzip2</string>
+	</array>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/usr/lib/fleetfinch/libbz2.1.0.dylib</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>104064</integer>
+			<key>sha256</key>
+			<string>3de79d921a8e152b231077a876b86f06c4c8a61f36a635b5bece5c7fe6bde22f</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/bin/bzip2</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>70048</integer>
+			<key>sha256</key>
+			<string>cdaf37f8102a67cf30622e3995ed90b45b3de3483cb9b1a959a5c8cd66ce0848</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/bin/bzip2recover</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>51520</integer>
+			<key>sha256</key>
+			<string>03d7bf40374442f9057727386a383c62e7555d20c6f2d0c9b374f6fc256b363e</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/bin/bunzip2</string>
+			<key>target</key>
+			<string>bzip2</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/bin/bzcat</string>
+			<key>target</key>
+			<string>bzip2</string>
+		</dict>
+	</array>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>loads</string>
+			<key>library</key>
+			<string>/usr/lib/fleetfinch/libbz2.1.0.dylib</string>
+			<key>symbol</key>
+			<string>BZ2_bzlibVersion</string>
+			<key>prints</key>
+			<string>1.0.8</string>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/bin/bzip2</string>
+			<key>arguments</key>
+			<array>
+				<string>--help</string>
+			</array>
+			<key>prints</key>
+			<string>Version 1.0.8</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/bin/bzip2recover</string>
+			<key>arguments</key>
+			<array/>
+			<key>prints</key>
+			<string>bzip2recover 1.0.8</string>
+			<key>status</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/round-trip.sh</string>
+			<key>prints</key>
+			<string>bzip2 round trip passed</string>
+		</dict>
+	</array>
+</dict>
+</plist>

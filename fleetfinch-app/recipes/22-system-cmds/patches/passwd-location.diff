@@ -1,0 +1,15 @@
+--- a/passwd/file_passwd.c
++++ b/passwd/file_passwd.c
+@@ -190,7 +190,11 @@
+ 	struct passwd newpw;
+ 
+ 	fname = _PASSWD_FILE;
+-	if (locn != NULL) fname = locn;
++	if (locn != NULL) {
++		fname = locn;
++		if (seteuid(getuid()) != 0)
++			err(EXIT_FAILURE, "seteuid");
++	}
+ 
+ 	fd = open(fname, O_RDONLY | O_EXLOCK);
+ 	if (fd == -1) {

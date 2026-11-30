@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>grep</string>
+	<key>title</key>
+	<string>grep</string>
+	<key>version</key>
+	<string>3.12</string>
+	<key>about</key>
+	<string>GNU grep 3.12 in place of GNU grep 2.5.4: grep in /bin, and egrep and fgrep, which were programs of their own, as scripts that run /bin/grep -E and /bin/grep -F without the warning grep's own scripts print. Like the old one it has no Perl regular expressions and no translations, and it links only iOS's libSystem, where the old programs also linked libiconv and libgcc_s.</string>
+	<key>source</key>
+	<string>grep-3.12.tar.xz, https://www.gnu.org/software/grep/</string>
+	<key>needs</key>
+	<array/>
+	<key>upgrades</key>
+	<array>
+		<string>grep</string>
+	</array>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/bin/grep</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>212160</integer>
+			<key>sha256</key>
+			<string>d1c0c1ab2551f4bfa9691f4390c8b48d9d2c0a00e6285c4f01fa864e95869de2</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/bin/egrep</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>33</integer>
+			<key>sha256</key>
+			<string>b5945b2fcb28ad84118c40282cf2361a695182704ed4a411d9816f20e77af2ef</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/bin/fgrep</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>33</integer>
+			<key>sha256</key>
+			<string>7a5fd79ad9ba916fd806e9836486aeea0a5ee13e873205f9c44d89ad0c348bbc</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array/>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/bin/grep</string>
+			<key>arguments</key>
+			<array>
+				<string>--version</string>
+			</array>
+			<key>prints</key>
+			<string>(GNU grep) 3.12</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/bin/sh</string>
+			<key>arguments</key>
+			<array>
+				<string>-c</string>
+				<string>printf 'fleet\nfinch-fleet passed\n' | /bin/egrep '^(finch|fleet)-[a-z]+ passed$'</string>
+			</array>
+			<key>prints</key>
+			<string>finch-fleet passed</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/options.sh</string>
+			<key>prints</key>
+			<string>grep options passed</string>
+		</dict>
+	</array>
+</dict>
+</plist>

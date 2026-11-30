@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>openssl</string>
+	<key>title</key>
+	<string>OpenSSL</string>
+	<key>version</key>
+	<string>4.1.0</string>
+	<key>about</key>
+	<string>OpenSSL 4.1.0 as /usr/bin/openssl, with Fleet Finch's own libcrypto and libssl in /usr/lib/fleetfinch, which find the root certificates of the first upgrade in /private/etc/ssl/cert.pem with no options and seed their random numbers from /dev/urandom, since iOS 9's CommonCrypto source hangs in a process forked after it was used, and OpenSSL's own /private/etc/ssl/openssl.cnf in place of the 0.9.8zg one, which made 1024-bit keys and signed with SHA-1 by default. The 0.9.8zg libraries, their engines and /usr/lib/ssl stay for OpenSSH 6.7, which links them until its own upgrade.</string>
+	<key>source</key>
+	<string>openssl-4.1.0.tar.gz, https://github.com/openssl/openssl</string>
+	<key>needs</key>
+	<array>
+		<string>root-certificates</string>
+	</array>
+	<key>upgrades</key>
+	<array>
+		<string>openssl</string>
+	</array>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/private/etc/ssl/openssl.cnf</string>
+			<key>mode</key>
+			<string>0644</string>
+			<key>size</key>
+			<integer>12787</integer>
+			<key>sha256</key>
+			<string>d8df1023cd0436d34b3c8c1b03934325a37ab425587a85ff2cbda9b875057068</string>
+			<key>expects</key>
+			<array>
+				<string>87d46eaa3376f42435f09976bd866461d4661753470423aa785f0942916db3fa</string>
+			</array>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/lib/fleetfinch/libcrypto.4.dylib</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>3544720</integer>
+			<key>sha256</key>
+			<string>ec2819f29b4c8a3a9a9216a38287e2f1fdb06405289adb84472dcd46d6cd4c4d</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/lib/fleetfinch/libssl.4.dylib</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>938128</integer>
+			<key>sha256</key>
+			<string>852bc7fa112f6a988e5dfecc3dad73d271617e47c78084b222c2a5a20efb987a</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/openssl</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>833680</integer>
+			<key>sha256</key>
+			<string>628aab2b0e0f088d44210e60de8d6e5b5ad7cbc2002757910c424d59359cfd1c</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array/>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/usr/bin/openssl</string>
+			<key>arguments</key>
+			<array>
+				<string>version</string>
+			</array>
+			<key>prints</key>
+			<string>OpenSSL 4.1.0</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>loads</string>
+			<key>library</key>
+			<string>/usr/lib/fleetfinch/libcrypto.4.dylib</string>
+			<key>symbol</key>
+			<string>OpenSSL_version</string>
+			<key>prints</key>
+			<string>OpenSSL 4.1.0</string>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/openssl.sh</string>
+			<key>prints</key>
+			<string>R13 verified with the default trust store</string>
+		</dict>
+	</array>
+</dict>
+</plist>

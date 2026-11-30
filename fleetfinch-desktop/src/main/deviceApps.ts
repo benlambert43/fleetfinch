@@ -85,6 +85,8 @@ const dependentLine = /^ (\S+) (?:pre-)?depends on /gm;
 const ownedApp = /^\/Applications\/[^/]+\.app$/m;
 const refreshUse = /\buicache\b/;
 const dpkgBegan = /Reading database|Unpacking|Setting up|Removing/;
+const dpkgBusy =
+  /locked by another process|was locked by|database area is locked/;
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 
 const active = new Set<string>();
@@ -153,7 +155,7 @@ function dpkgProblem(output: string): string | null {
   if (/conflicts with|breaks/.test(output)) {
     return "It conflicts with a package that is already on the device.";
   }
-  if (/locked by another process|database area is locked/.test(output)) {
+  if (dpkgBusy.test(output)) {
     return "Cydia or another installer is using dpkg on the device. Close it and try again.";
   }
   if (output.includes("No space left on device")) {

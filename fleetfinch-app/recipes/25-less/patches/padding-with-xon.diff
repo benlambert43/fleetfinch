@@ -1,0 +1,40 @@
+--- a/screen.c
++++ b/screen.c
+@@ -279,6 +279,7 @@
+ static int termcap_debug;
+ static int no_alt_screen;               /* sc_init does not switch to alt screen */
+ static int above_mem, below_mem;        /* Memory retained above/below screen */
++static int xon_flow;
+ #endif
+ 
+ /* term_init has been called; terminal is ready for use by less */
+@@ -1557,6 +1558,7 @@
+ 	above_mem = ltgetflag("da", "da");
+ 	below_mem = ltgetflag("db", "db");
+ 	no_alt_screen = ltgetflag("nrrmc", "NR");
++	xon_flow = ltgetflag("xon", "xo");
+ 
+ 	/*
+ 	 * Assumes termcap variable "sg" is the printing width of:
+@@ -1992,6 +1994,7 @@
+ 		if (obrac != NULL)
+ 		{
+ 			char str2[64];
++			constant char *cbrac;
+ 			size_t slen = ptr_diff(obrac, str);
+ 			if (slen < sizeof(str2))
+ 			{
+@@ -2007,9 +2010,11 @@
+ 					if (ckd_mul(&delay, delay, affcnt))
+ 						delay = INT_MAX;
+ 				flush();
+-				sleep_ms(delay);
++				cbrac = strstr(str, ">");
++				if (!xon_flow || (cbrac != NULL && memchr(str, '/', ptr_diff(cbrac, str)) != NULL))
++					sleep_ms(delay);
+ 				/* Skip past closing ">" at end of delay string. */
+-				str = strstr(str, ">");
++				str = cbrac;
+ 				if (str != NULL)
+ 					str++;
+ 				continue;

@@ -1,0 +1,53 @@
+--- a/math.c
++++ b/math.c
+@@ -26,6 +26,7 @@
+ 
+ #include <errno.h>
+ #include <fenv.h>
++#include <float.h>
+ #include <math.h>
+ #include <stdio.h>
+ 
+@@ -71,20 +72,39 @@
+ 
+ double exp_errcheck(double x)
+ {
++	double r;
++
+ 	errclear();
+-	return errcheck(exp(x), "exp");
++	r = exp(x);
++	if (isfinite(x) && (isinf(r) || r < DBL_MIN))
++		errno = ERANGE;
++	return errcheck(r, "exp");
+ }
+ 
+ double log_errcheck(double x)
+ {
++	double r;
++
+ 	errclear();
+-	return errcheck(log(x), "log");
++	r = log(x);
++	if (x < 0)
++		errno = EDOM;
++	else if (x == 0)
++		errno = ERANGE;
++	return errcheck(r, "log");
+ }
+ 
+ double pow_errcheck(double x, double y)
+ {
++	double r;
++
+ 	errclear();
+-	return errcheck(pow(x, y), "pow");
++	r = pow(x, y);
++	if (isnan(r) && !isnan(x) && !isnan(y))
++		errno = EDOM;
++	else if (isfinite(x) && isfinite(y) && (isinf(r) || (x != 0 && fabs(r) < DBL_MIN)))
++		errno = ERANGE;
++	return errcheck(r, "pow");
+ }
+ 
+ double sqrt_errcheck(double x)

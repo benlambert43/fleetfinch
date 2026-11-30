@@ -1,0 +1,11 @@
+--- a/src/sh/dpkg-error.sh
++++ b/src/sh/dpkg-error.sh
+@@ -23,7 +23,7 @@
+ # be used outside this shell library.
+ 
+ # Set a default program name (since dpkg 1.22.12).
+-: "${PROGNAME:=$(basename "$0")}"
++: "${PROGNAME:=${0##*/}}"
+ 
+ # Standard ANSI colors and attributes.
+ COLOR_NORMAL=''

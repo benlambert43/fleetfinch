@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>bash</string>
+	<key>title</key>
+	<string>bash</string>
+	<key>version</key>
+	<string>5.3.20</string>
+	<key>about</key>
+	<string>GNU bash 5.3.20 with its 20 official patches as /bin/bash in place of bash 4.0, linked against the readline and ncursesw of the readline and ncurses upgrades, and bashbug 5.3.20 in /usr/bin. /bin/sh stays the link to bash, so every shell script on the device runs on the new bash in POSIX mode; the old readline 6.0 libraries in /usr/lib stay as they are.</string>
+	<key>source</key>
+	<string>bash-5.3.tar.gz and bash53-001 to bash53-020, https://www.gnu.org/software/bash/</string>
+	<key>needs</key>
+	<array>
+		<string>ncurses</string>
+		<string>readline</string>
+	</array>
+	<key>upgrades</key>
+	<array>
+		<string>bash</string>
+	</array>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/bin/bash</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>729216</integer>
+			<key>sha256</key>
+			<string>119800600de98894b5f69a6f6df09f20c7610c4f28fd84a985b27b33794a84a6</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/bashbug</string>
+			<key>mode</key>
+			<string>0555</string>
+			<key>size</key>
+			<integer>6796</integer>
+			<key>sha256</key>
+			<string>c62fe6435a76cd992415058e99bb0cfc0d7da5db5774ac7c2d38a22c385ea731</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array/>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/bin/bash</string>
+			<key>arguments</key>
+			<array>
+				<string>--version</string>
+			</array>
+			<key>prints</key>
+			<string>version 5.3.20</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/bin/sh</string>
+			<key>arguments</key>
+			<array>
+				<string>-c</string>
+				<string>f() { echo $(( $1 * 2 )); }; set -- "$(f 21)" x; case "$1:$#:$BASH_VERSION:$SHELLOPTS" in "42:2:5.3.20("*posix*) echo "sh is bash $BASH_VERSION in POSIX mode" ;; *) exit 1 ;; esac</string>
+			</array>
+			<key>prints</key>
+			<string>sh is bash 5.3.20</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/wrapper.sh</string>
+			<key>prints</key>
+			<string>bash runs the SSH wrapper</string>
+		</dict>
+	</array>
+</dict>
+</plist>

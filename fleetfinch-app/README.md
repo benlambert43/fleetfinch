@@ -23,12 +23,12 @@ The files of the upgrades the app carries are checked in, so the package builds 
 
 The app opens on a tab bar with four screens. Stock Apps and Services, Cydia and the chart behind Apply patches under Utilities are real; every other feature is a placeholder for now: its row opens a page that says what it will do and that it is coming soon.
 
-| Tab       | Source                        | What it will hold                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home      | `app/FFHomeController.m`      | The device's name, model and iOS version, which are real                                                                                                                                                                                                                                                                                                                                                                  |
-| Utilities | `app/FFUtilitiesController.m` | A summary of what has been removed and patched, of which the stock apps and services line and the Cydia line are real, then the stock apps and services cleanup and the Cydia removal, which are real too. Last comes Patches with one row, Apply patches, which opens the chart of the packages the kept parts depend on. Its button installs the upgrades that come with the app; the first, for certificates, is built |
-| Apps      | `app/FFAppsController.m`      | The app store's apps, tools and extensions, and what has been installed from it                                                                                                                                                                                                                                                                                                                                           |
-| Settings  | `app/FFSettingsController.m`  | The settings the stock Settings app does not have, and the app's version and build, which are real                                                                                                                                                                                                                                                                                                                        |
+| Tab       | Source                        | What it will hold                                                                                                                                                                                                                                                                                                                                                                     |
+| --------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home      | `app/FFHomeController.m`      | The device's name, model and iOS version, which are real                                                                                                                                                                                                                                                                                                                              |
+| Utilities | `app/FFUtilitiesController.m` | A summary of what has been removed and patched, of which the stock apps and services line and the Cydia line are real, then the stock apps and services cleanup and the Cydia removal, which are real too. Last comes Patches with one row, Apply patches, which opens the chart of the packages the kept parts depend on. Its button installs the 26 upgrades that come with the app |
+| Apps      | `app/FFAppsController.m`      | The app store's apps, tools and extensions, and what has been installed from it                                                                                                                                                                                                                                                                                                       |
+| Settings  | `app/FFSettingsController.m`  | The settings the stock Settings app does not have, and the app's version and build, which are real                                                                                                                                                                                                                                                                                    |
 
 Every screen is a grouped list built by `app/FFListController.m`: a screen returns its sections from `buildSections`, each with a header, rows and a footer. A row with an `about` text opens `app/FFPlaceholderController.m`, a row with an `action` runs it when tapped, and a button row is drawn in the tint color, or in red when it removes something. Rows are one line each, title on the left and value on the right, so they keep their height at iPhone width on iOS 9. A long section can hand out its rows one at a time through `rowAt`, so a group of 2,198 things builds only the rows on screen. A section with `widths` is a chart: each of its rows gives `columns`, which `app/FFChartCell.m` draws side by side with text that wraps, and `narrowWidths` takes the place of `widths` where the chart has less than 500 points across. `app/FFTheme.m` holds the tint color and draws the tab icons.
 
@@ -246,7 +246,7 @@ The untether's package owns two files, `/usr/bin/iocaste` and `/usr/lib/iocaste.
 
 Nothing in that chain runs a shell or anything of Cydia. The package's removal script runs `iocaste uninstall`, so removing the package through dpkg would have taken the jailbreak away at the next restart. That is the main reason dpkg no longer lists it.
 
-The SSH service needs less than its package suggests: `sshd` loads only `libcrypto.0.9.8.dylib`, and each connection starts `/bin/sh`, which is `bash` with its `readline`, `history` and `ncurses` libraries. The packages are kept whole all the same. The Shell and Commands part is what the desktop app's sessions, Fleet Finch's own install scripts and dpkg run.
+The SSH service needs less than its package suggests: `sshd` loads only `libcrypto.0.9.8.dylib`, and each connection starts `/bin/sh`, which is `bash` with its `readline`, `history` and `ncurses` libraries. Once upgrades 5 and 8 are installed, `sshd` loads Fleet Finch's `libcrypto.4` and `libz.1` instead, and `bash` its readline 8.3 and ncursesw 6.6, all from `/usr/lib/fleetfinch`. The packages are kept whole all the same. The Shell and Commands part is what the desktop app's sessions, Fleet Finch's own install scripts and dpkg run.
 
 ### Taking the parts over
 
@@ -255,7 +255,7 @@ When Remove Cydia is pressed, the helper does this before it removes anything:
 1. It looks for every one of the 234 kept paths. If one is missing it removes nothing and says which, because the list was then made for a different set-up.
 2. It writes its own record, `/private/var/FleetFinch/lifted.plist`: the packages each part came as with their versions, and each of the 685 files, folders and links in the parts with its type, permissions, owner, size and SHA-256. The folders that change in use, such as the host keys in `/etc/ssh` and dpkg's database, are recorded by their presence only. `fleetfinch cydia check` compares the device with this record.
 
-Then it removes Cydia, and once nothing of Cydia is left it sets dpkg's records of Cydia's packages aside: their entries in `status` and `available` and their files in `info` move to `/private/var/FleetFinch/Records`. That covers the packages that are removed, the packages whose files stay, and Cydia's placeholders. In their place it writes one entry of its own, `com.fleetfinch.base`. That entry is marked essential, owns no files and has no scripts, so dpkg refuses to remove it and would remove nothing if forced. Its `Provides` field names each kept package at the version it had, and `firmware` at the version of iOS, so a package that depends on `bash`, `dpkg (>= 1.14.25-8)` or `firmware (>= 9.0)` still installs. Fleet Finch and Finch Logs depend on `firmware`, which was one of Cydia's placeholders. If dpkg cannot read its records afterwards, the helper puts them back at once.
+Then it removes Cydia, and once nothing of Cydia is left it sets dpkg's records of Cydia's packages aside: their entries in `status` and `available` and their files in `info` move to `/private/var/FleetFinch/Records`. That covers the packages that are removed, the packages whose files stay, and Cydia's placeholders. In their place it writes one entry of its own, `com.fleetfinch.base`. That entry is marked essential, owns no files and has no scripts, so dpkg refuses to remove it and would remove nothing if forced. Its `Provides` field names each kept package at the version it had, or, once an upgrade has replaced it, at the upgrade's version (see [Bundled upgrades](#bundled-upgrades)), and `firmware` at the version of iOS, so a package that depends on `bash`, `dpkg (>= 1.14.25-8)` or `firmware (>= 9.0)` still installs. Fleet Finch and Finch Logs depend on `firmware`, which was one of Cydia's placeholders. If dpkg cannot read its records afterwards, the helper puts them back at once.
 
 From then on the helper refuses to remove anything that lies inside a kept path or contains one, whichever list asks.
 
@@ -369,7 +369,7 @@ Not everything a part needs is a package, and the chart leaves those things out 
 
 - The untether needs no other package. Besides its own two files it runs on Apple's `racoon`, `dhcpd`, firmware loader and `libdispatch`, and on `/bin/launchctl`, which the Carbon bootstrap installed and no package owns.
 - Every program links `libSystem`, and `libgcc_s`, `libiconv`, `libz`, `libbz2` and `libstdc++` are iOS's own as well.
-- `bash` asks for `/usr/lib/libncurses.5.dylib`, and iOS answers with its own ncurses from the shared library cache, a library called `libncurses.5.4.dylib` that reports version 5.7. The file of that name from the `ncurses` package is never loaded. `libreadline` and `libhistory` do load from the package's files.
+- `bash` asks for `/usr/lib/libncurses.5.dylib`, and iOS answers with its own ncurses from the shared library cache, a library called `libncurses.5.4.dylib` that reports version 5.7. The file of that name from the `ncurses` package is never loaded. `libreadline` and `libhistory` do load from the package's files. Once upgrades 7 and 8 are installed, `bash` loads readline 8.3 and ncursesw 6.6 from `/usr/lib/fleetfinch` instead.
 
 Two more things a rebuild has to know: the programs of these packages are built for ARM without naming a processor model, as packages for the first iPhones were, with `uikittools` built for ARMv6 and the untether for ARMv7. And `c_rehash` and `CA.pl` from `openssl` are Perl scripts on a device that has no Perl.
 
@@ -433,54 +433,149 @@ The second chart is the `system` entry of the same file: the `model` and `build`
 
 The upgrades come with the app. They are in `app/Resources/Patches`, which the package installs as `/Applications/FleetFinch.app/Patches`:
 
-| Path                  | What it is                                                                                                              |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `Patches.plist`       | The folders of the upgrades, in the order they are installed                                                            |
-| `NN-name/patch.plist` | One upgrade: `id`, `title`, `version`, `about`, `source`, its `files`, the programs to end afterwards, and its `checks` |
-| `NN-name/files/`      | The new files, laid out by the path each one is installed at                                                            |
+| Path                  | What it is                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `Patches.plist`       | The folders of the upgrades, in the order they are installed                                                   |
+| `NN-name/patch.plist` | One upgrade: what it is, what it needs, its files and links, what it takes away, and the checks it has to pass |
+| `NN-name/files/`      | The new files, laid out by the path each one is installed at                                                   |
+| `NN-name/checks/`     | Scripts that the upgrade's checks run, where it has any                                                        |
 
-Each entry of `files` has the `path` on the device and the file's `mode`, `size` and `sha256`. `restarts` names programs that are ended once the files are in place, so that they start again and read them. The folder holds one upgrade so far.
+`Patches.plist` lists 26 upgrades. [The upgrades](#the-upgrades), below, gives their order and what each one does.
+
+What `patch.plist` holds:
+
+| Key                                         | What it holds                                                                                                                                                                                                              |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `title`, `version`, `about`, `source` | What the upgrade is, in words, and what it was made from                                                                                                                                                                   |
+| `needs`                                     | The upgrades that have to be installed first, because this one links their libraries or cannot work without them                                                                                                           |
+| `upgrades`                                  | The rows of the first chart that show this upgrade's version once it is installed                                                                                                                                          |
+| `files`                                     | For each file its `path` on the device, `mode`, `size` and `sha256`, `owner` and `group` where not root and wheel, and `expects` where the file it replaces has to be the stock one: the SHA-256 values that file may have |
+| `links`                                     | Symbolic links to make, each a `path` and a `target`                                                                                                                                                                       |
+| `removes`                                   | Paths to take away                                                                                                                                                                                                         |
+| `restarts`                                  | Programs to end once everything is in place, so that they start again and read their new files                                                                                                                             |
+| `checks`                                    | What has to hold once the upgrade is in place                                                                                                                                                                              |
+
+There are four kinds of check:
+
+| Kind          | It passes when                                                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trust-store` | iOS says it has loaded that version of its trusted certificates                                                                                                   |
+| `runs`        | A program run with the arguments given ends within 30 seconds with the status given, 0 unless another is named, and what it prints holds the text given           |
+| `loads`       | A library loads in a process of its own within 20 seconds and has the symbol named, and what the symbol gives, called or read as a variable, holds the text given |
+| `script`      | A script from the upgrade's `checks` folder, run with `/bin/sh`, ends within 60 seconds with status 0 and prints the text given                                   |
+
+A check runs as a process of its own, in a process group of its own that is ended if it runs out of time, at normal priority, niceness 0 rather than the helper's -20, with no input and only `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, `HOME=/var/root`, `TMPDIR=/tmp` and `TERM=dumb` in its environment. A library is loaded by `fleetfinch patches loads LIBRARY SYMBOL call|variable|exists`, so that a library that crashes takes only that process with it.
 
 Install all upgrades asks first and then writes a request for the helper, as the cleanup does. `shared/FFPatches.m` reads the folder for the app and the helper, and `tool/FFPatcher.m` does the work. The helper takes the upgrades that are not installed yet strictly one at a time, in the order of `Patches.plist`, and stops at the first that fails. For one upgrade it:
 
-1. Checks that every file that came with the app has the checksum the upgrade lists, that the system volume can be written and that it has room.
+1. Checks that the upgrades it needs are installed, that every file that came with the app has the checksum the upgrade lists, that the system volume can be written and that it has room, and that each file the upgrade lists with `expects` is still one of the files named there, or already the new one. If such a file has been changed on the device, it refuses the whole upgrade and changes nothing.
 2. Writes the upgrade into `/private/var/FleetFinch/patches.plist` before its first change, with what the device could be reached by at that moment.
-3. Takes the files in the order they are listed. It copies the file it is about to replace to `/private/var/FleetFinch/Patched/<id>/<version>`, under the path it had, and compares the copy. Then it writes the new file beside the old one, checks its checksum and renames it into place, so that a program which has the old file open keeps it.
-4. Ends the programs named in `restarts` and runs the `checks`. There is one kind of check so far, `trust-store`, which asks iOS what version of its trusted certificates it has loaded.
-5. Marks the upgrade as installed. If any step failed, it puts back what the upgrade had changed and says why.
+3. Takes the files in the order they are listed, then the links, then what it takes away. For each path it first copies what is there, a file or a link but never a folder, to `/private/var/FleetFinch/Patched/<id>/<version>` under the path it had, and compares the copy. A new file is written beside the old one with its owner and mode, checked against its checksum and renamed into place, so that a program which has the old file open keeps it. A link is made beside and renamed into place the same way. Folders that are missing are made, and noted, so that putting the upgrade back removes them again.
+4. Ends the programs named in `restarts` and runs the `checks`.
+5. Marks the upgrade as installed, and writes the `Provides` line of dpkg's entry for `com.fleetfinch.base` again from the `upgrades` rows of the installed upgrades, so that a kept package an upgrade has replaced is provided at the upgrade's version, such as `dpkg (= 1.23.12)`. If `dpkg-query` cannot read the records afterwards, the old line is put back. If any step failed, it puts back everything the upgrade had changed and says why.
 
-An installed upgrade is on trial until the device has been restarted. At the next start the helper checks what it checks after a removal (After a restart, above), and puts the upgrade back by itself if the device cannot be reached. An upgrade that a restart cut short is put back when the helper next starts.
+An installed upgrade is on trial until the device has been restarted. At the next start the helper checks what it checks after a removal (After a restart, above), and then runs the checks of every upgrade that is on trial again. If the device cannot be reached or a check fails, it puts back every upgrade on trial by itself, the last one first. An upgrade that a restart cut short is put back when the helper next starts.
+
+Putting back goes the other way: the last change first, each path from its kept copy, or taken away if the upgrade made it. The helper will not put back one upgrade alone while another installed upgrade needs it, or while a later upgrade has changed one of the same paths since; then both go back together, or everything does. After a put-back the helper writes the `Provides` line again from the upgrades still installed.
+
+`fleetfinch cydia check` passes over the kept files of the old packages that an installed upgrade has replaced, since the upgrade's own records and checks now stand for them.
 
 The page lists the upgrades above the charts as Not installed, as Installed, on trial until a restart, or as Installed. It has no button that puts an upgrade back; the helper's command does that.
 
-| Command                                 | What it does                                                                          |
-| --------------------------------------- | ------------------------------------------------------------------------------------- |
-| `fleetfinch patches status`             | The upgrades that came with the app, in order, and which of them are installed        |
-| `fleetfinch patches check`              | Whether the files of the installed upgrades are still the ones they put there         |
-| `fleetfinch patches install [NAME ...]` | Installs those not installed yet, or the ones named; the work is handed to the helper |
-| `fleetfinch patches undo [NAME ...]`    | Puts back what they replaced, the last one first, or what the ones named replaced     |
+| Command                                 | What it does                                                                                        |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `fleetfinch patches status`             | The upgrades that came with the app, in order, and which of them are installed                      |
+| `fleetfinch patches check`              | Whether what the installed upgrades put down is still in place, and whether their checks still pass |
+| `fleetfinch patches install [NAME ...]` | Installs those not installed yet, or the ones named; the work is handed to the helper               |
+| `fleetfinch patches undo [NAME ...]`    | Puts back what they replaced, the last one first, or what the ones named replaced                   |
 
 ### Recipes
 
 What makes an upgrade's files is in `recipes`, one folder for each upgrade under the name it has in `app/Resources/Patches`:
 
-| Path                        | What it is                                                                                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `recipes/build.py`          | Runs the recipes and compares what they make with what is checked in                                     |
-| `recipes/tools.py`          | What every recipe uses: fetching a source and checking it, unpacking it, listing files for a manifest    |
-| `recipes/NN-name/recipe.py` | One upgrade: where its source comes from, the checksum that source must have, and how its files are made |
+| Path                        | What it is                                                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `recipes/build.py`          | Runs the recipes and compares what they make with what is checked in                                                                                                                                               |
+| `recipes/tools.py`          | What every recipe uses: fetching a source and checking it, building for the device, keeping the builds other recipes link against, choosing, stripping, signing and inspecting the files, and writing the manifest |
+| `recipes/NN-name/recipe.py` | One upgrade: where its source comes from, the checksum that source must have, how it is built and which of the results go onto the device                                                                          |
+| `recipes/NN-name/patches/`  | Changes to the upstream source, as unified diffs, where a recipe needs them                                                                                                                                        |
 
-| Command                                         | What it does                                                                    |
-| ----------------------------------------------- | ------------------------------------------------------------------------------- |
-| `npm run build:patches`                         | Makes every upgrade's `files` and `patch.plist` again and replaces what differs |
-| `npm run build:patches -- --check`              | Writes nothing: names the files that differ, and fails if there are any         |
-| `npm run build:patches -- 01-root-certificates` | The same for the recipes named, with or without `--check`                       |
+| Command                                         | What it does                                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `npm run build:patches`                         | Makes every upgrade's files and `patch.plist` again and replaces what differs                           |
+| `npm run build:patches -- --check`              | Writes nothing: names the files that differ, and fails if there are any                                 |
+| `npm run build:patches -- --fresh`              | Builds everything again from its source instead of from the builds kept in `~/.fleetfinch/build/stages` |
+| `npm run build:patches -- 01-root-certificates` | The same for the recipes named, with or without `--check` and `--fresh`                                 |
 
-A recipe needs Python 3 and nothing beyond its standard library. It downloads its source once, into `~/.fleetfinch/sources`, and refuses a file whose SHA-256 is not the one written in the recipe. Only the folders a recipe names are taken out of an archive, and nothing from an archive is run.
+A recipe is Python 3 and uses nothing beyond its standard library. The build machine also needs `make`, `patch` and a C compiler of its own, since `zic`, awk's `maketab` and byacc are built and run there, Perl for OpenSSL's `Configure`, `awk` for the tables of system-cmds' `getconf`, and `autoconf` and `automake` for debianutils, whose archive has no `configure` script. A recipe downloads its source once, into `~/.fleetfinch/sources`, and refuses a file whose SHA-256 is not the one written in the recipe. A recipe of data takes only the folders it names out of an archive and runs nothing from it. A recipe that compiles runs the upstream project's own build, in a folder of its own under `~/.fleetfinch/build` that is removed when the build succeeds and kept when it fails.
 
-A recipe has to make the same bytes every time, so that `--check` can tell a changed source from an unchanged one. The checksums in `patch.plist` come from those bytes, and so does what `fleetfinch patches check` expects to find on a device that has the upgrade.
+Compiling for the device uses the toolchain and SDK the app is built with, from `~/.fleetfinch/theos`: clang 11.1, `ld64` and `ldid`, with the iPhoneOS 9.3 SDK, for armv7 and iOS 9.0 and later. `tools.Build` puts a compiler `ios-cc` in front of the build, which adds the target, the SDK and the rest, and gives the build a clean environment with the usual `arm-apple-darwin-` tools. Anything newer than iOS 9 is simply not in that SDK, so a configure script finds it missing. A recipe that other recipes link against has a `stage` step, which installs its build into a folder; `tools.staged` keeps that folder in `~/.fleetfinch/build/stages` under a checksum of the recipe, `tools.py` and what the recipe itself needs, so that every recipe naming it in `NEEDS` compiles against the same build.
+
+What the compiled upgrades put on the device follows a few rules:
+
+- A new library is Fleet Finch's own and goes in `/usr/lib/fleetfinch`, as one file at its install name. iOS loads its own zlib, bzip2, XZ, ncurses and a dozen other libraries from the shared library cache whatever is on disk, so a newer copy needs a name iOS does not have. The old packages' libraries stay where they are, for the programs that link them until their own upgrade. PAM modules are the exception to the folder: OpenPAM looks for them in `/usr/lib/pam`, so upgrades 20 and 21 put them there as `pam_x.so.2`, beside the old `pam_x.so`.
+- Programs go where the old package had them, so that scripts and people find them where they always were. New ones come beside them only where an upgrade brings them: the names of XZ Utils beside those of LZMA Utils, the helpers the new OpenSSH and dpkg need, and the tools the device never had, the 73 programs of coreutils that coreutils-bin did not have, less and awk.
+- Headers, static libraries, manual pages and translations are not shipped. The device has no compiler and no `man`.
+- A check script is plain POSIX `sh` and passes shellcheck, which the commit hook runs on every `*.sh` file.
+- Every Mach-O file is stripped and signed with `ldid`, with entitlements where a program needs them. `tools.inspect` fails a recipe whose files hold a path of the build machine, are not plain armv7, ask for an iOS newer than 9.0, link a library that neither iOS nor the upgrades named in `needs` have, or are scripts for an interpreter the device lacks.
+
+A recipe has to make the same bytes every time, so that `--check` can tell a changed source from an unchanged one. The checksums in `patch.plist` come from those bytes, and so does what `fleetfinch patches check` expects to find on a device that has the upgrade. A compiled recipe gets there with a fixed `SOURCE_DATE_EPOCH`, fixed `__DATE__` and `__TIME__`, its build folder recorded as `/fleetfinch/NN-name` in the file names the compiler keeps, archives without dates, and signing under each file's final name, since `ldid` names the code after the file. `ld64` makes each file's UUID from its contents.
 
 `Patches.plist` is written by hand, because the order is a decision. `build.py` fails if it does not list exactly the folders that have a recipe.
+
+### The upgrades
+
+`Patches.plist` lists 26 upgrades. Together they take each of the 21 rows of the first chart that has a newer release to that release, and the root certificates and the time zone data of the second chart to theirs; the untether, `darwintools` and `profile.d`, which have no newer release, stay as they are. Two upgrades are data and 24 are compiled for the device. They put 849 files and 22 links on the device, 33,694,866 bytes, and carry 90 checks between them.
+
+The helper installs them in the order below, one at a time, and stops at the first that fails. Only what an upgrade links, or cannot work without, forces that order, and its `needs` names it: the helper will not install an upgrade before those, nor put those back while it is installed. Two needs are not links: OpenSSL needs the certificate bundle of upgrade 1, which it reads, and system-cmds needs the modules of upgrade 21, which its `login` loads through OpenPAM. What a program only runs, such as the shell, a compressor or another package's script, is met by whichever version is installed at that moment, so it does not force an order.
+
+Three upgrades replace something the device needs in order to be reached and repaired: OpenSSH, whose `sshd` answers port 22; bash, which as `/bin/sh` runs `sshd-keygen-wrapper` for every SSH connection and the shell of every session, dpkg's scripts, the desktop app's commands and the helper's script checks; and dpkg, which installs Fleet Finch itself. For each of the three:
+
+- it comes after the libraries it links, and its own files go in an order that keeps it working at every moment: libraries first, and for OpenSSH `sshd-session` and `sshd-auth` before `sshd`, with `sshd_config` last;
+- its checks go through the path that would lock the device out: a login through `sshd -i` with the device's own RSA host key, the pattern of the SSH wrapper run by `/bin/sh`, and a test package installed, upgraded, removed and purged by the new dpkg;
+- putting it back needs none of the three: launchd starts the helper, and the helper copies the kept files back itself;
+- after the restart that ends its trial, the helper checks that the SSH port answers and runs its checks again, and puts back every upgrade on trial if either fails.
+
+| Step | Folder                 | Upgrade                                 | From                     | To         | Needs                          |
+| ---- | ---------------------- | --------------------------------------- | ------------------------ | ---------- | ------------------------------ |
+| 1    | `01-root-certificates` | Root certificates                       | 2015111600               | 2026040100 | nothing                        |
+| 2    | `02-time-zone-data`    | Time zone data                          | 2016e                    | 2026f      | nothing                        |
+| 3    | `03-zlib`              | zlib                                    | iOS's 1.2.5, which stays | 1.4        | nothing                        |
+| 4    | `04-openssl`           | OpenSSL                                 | 0.9.8zg-13               | 4.1.0      | root certificates              |
+| 5    | `05-openssh`           | OpenSSH                                 | 6.7p1-13                 | 10.6p2     | zlib, OpenSSL                  |
+| 6    | `06-ncurses`           | ncurses                                 | 5.7-15                   | 6.6        | nothing                        |
+| 7    | `07-readline`          | readline                                | 6.0-8                    | 8.3        | ncurses                        |
+| 8    | `08-bash`              | bash                                    | 4.0.44-16                | 5.3.20     | ncurses, readline              |
+| 9    | `09-bzip2`             | bzip2                                   | 1.0.5-8                  | 1.0.8      | nothing                        |
+| 10   | `10-xz`                | XZ Utils, in place of LZMA Utils        | 4.32.7-5                 | 5.8.4      | nothing                        |
+| 11   | `11-gzip`              | gzip                                    | 1.6-7                    | 1.15       | nothing                        |
+| 12   | `12-tar`               | tar                                     | 1.29-10                  | 1.35       | nothing                        |
+| 13   | `13-coreutils`         | coreutils, in place of coreutils-bin    | 8.12-9                   | 9.12       | nothing                        |
+| 14   | `14-sed`               | sed                                     | 4.1.5-8                  | 4.10       | nothing                        |
+| 15   | `15-grep`              | grep                                    | 2.5.4-3                  | 3.12       | nothing                        |
+| 16   | `16-findutils`         | findutils                               | 4.2.33-7                 | 4.11.0     | nothing                        |
+| 17   | `17-diffutils`         | diffutils                               | 2.8.1-6                  | 3.12       | nothing                        |
+| 18   | `18-debianutils`       | debianutils, `run-parts` only           | 3.3.3ubuntu1-1p          | 5.24       | nothing                        |
+| 19   | `19-dpkg`              | dpkg, with libmd                        | 1.18.10-12               | 1.23.12    | zlib, bzip2, XZ Utils, ncurses |
+| 20   | `20-openpam`           | OpenPAM, in place of `pam`              | 32.1-4                   | 35         | nothing                        |
+| 21   | `21-pam-modules`       | pam-modules                             | 36.1-5                   | 217.100.6  | OpenPAM                        |
+| 22   | `22-system-cmds`       | system-cmds                             | 433.8-14                 | 1042.120.1 | OpenPAM, pam-modules           |
+| 23   | `23-shell-cmds`        | shell-cmds                              | 118-7                    | 329        | nothing                        |
+| 24   | `24-uikittools-ng`     | uikittools-ng, in place of `uikittools` | 1.1.12                   | 2.1.8      | nothing                        |
+| 25   | `25-less`              | less                                    | none                     | 710        | ncurses                        |
+| 26   | `26-awk`               | awk                                     | none                     | 20261106   | nothing                        |
+
+From is what the charts show for the test iPad before the upgrade: the package version in the first chart, the version in the second, and none where the device had nothing.
+
+Where the files go:
+
+- Libraries go in `/usr/lib/fleetfinch`, twelve in all: `libz.1`, `libcrypto.4`, `libssl.4`, `libncursesw.6`, `libformw.6`, `libmenuw.6`, `libpanelw.6`, `libreadline.8`, `libhistory.8`, `libbz2.1.0`, `liblzma.5` and `libpam.2`. Only the upgraded programs load them. Where iOS has a library of the same project, as for zlib, bzip2, liblzma and ncurses, Apple's programs go on loading iOS's own from the shared library cache.
+- PAM modules go where OpenPAM looks for them, in `/usr/lib/pam` as `pam_x.so.2`, beside the old `pam_x.so`. That folder is a link into `/var/stash`, so they land on the data volume.
+- Programs go where the old package had them. New ones come beside them only where an upgrade brings them: XZ Utils' `xz`, `xzdec`, `xzdiff`, `xzgrep` and `xzmore`, with the links `unxz`, `xzcat`, `xzcmp`, `xzegrep` and `xzfgrep`, beside the LZMA names; OpenSSH's `sshd-session` and `sshd-auth` and dpkg's `dpkg-realpath` and `dpkg-error.sh`, which the new programs need; and tools the device never had: the 73 programs of coreutils that coreutils-bin did not have, less with `more`, `lessecho` and `less-osc8-open`, and awk.
+- Three settings files are replaced only if they are still as they came: `/private/etc/ssl/openssl.cnf`, `/private/etc/ssh/sshd_config` and `/private/etc/pam.d/login`. The manifest gives each the SHA-256 of the stock file in `expects`, and the helper refuses the whole upgrade, changing nothing, when the file on the device is another.
+- The old packages' libraries stay where they are.
+
+Eleven rows of the second chart cannot be upgraded by putting a file in place: zlib, bzip2, XZ Utils, libarchive, libiconv, ncurses, SQLite, libxml2, libxslt, ICU and libpcap are inside the shared library cache, which iOS loads before any file of the same name. Upgrades 3, 6, 9 and 10 build Fleet Finch's own zlib, ncurses, bzip2 and liblzma for the programs that are upgraded, and those four rows go on showing the versions iOS uses. Safari and WebKit have no upgrade to make, and `ppp` is Apple's own version of it, which only iOS uses.
 
 ### Upgrade 1: root certificates
 
@@ -509,24 +604,499 @@ What this upgrade cannot do on iOS 9:
 
 Before its code was trusted it was made to write the device's old table again from the device's own certificates, which came out byte for byte the same. iOS's own function for a certificate's normalized subject gave the same hash for all 279 certificates involved, and the names written into `cert.pem` are the ones the `openssl` command prints for the same certificates.
 
-### The upgrades to come
+### Upgrade 2: time zone data
 
-The order was worked out on 2026-11-29 from what each thing links against. Something a program only runs, such as the shell, is met by the version already installed, so it does not force an order. Only the first upgrade exists.
+`02-time-zone-data` takes the Time zone data row from 2016e to 2026f. It is data only: the recipe builds `zic` 2026f from tzcode for the build machine and compiles the rules there.
 
-| Step     | Upgrade                                                      | To                                    | Needs first         |
-| -------- | ------------------------------------------------------------ | ------------------------------------- | ------------------- |
-| 1        | Root certificates                                            | 2026040100                            | nothing             |
-| 2        | zlib                                                         | 1.4                                   | nothing             |
-| 3        | OpenSSL                                                      | 4.1.0                                 | step 1              |
-| 4        | OpenSSH                                                      | 10.6p2                                | steps 2 and 3       |
-| 5 to 7   | ncurses, readline, bash                                      | 6.6, 8.3, 5.3.20                      | each the one before |
-| 8 to 11  | bzip2, XZ Utils in place of lzma, gzip, tar                  | 1.0.8, 5.8.4, 1.15, 1.35              | nothing             |
-| 12 to 17 | coreutils, sed, grep, findutils, diffutils, debianutils      | 9.12, 4.10, 3.12, 4.11.0, 3.12, 5.24  | nothing             |
-| 18       | dpkg, with libmd                                             | 1.23.12                               | steps 2, 8 and 9    |
-| 19 to 23 | OpenPAM, pam-modules, system-cmds, shell-cmds, uikittools-ng | 35, 217.100.6, 1042.120.1, 329, 2.1.8 | OpenPAM for two     |
-| any time | Time zone data                                               | 2026f                                 | nothing             |
+It writes 604 files, 728,210 bytes, to `/usr/share/zoneinfo.default`, which `/usr/share/zoneinfo` reaches through `/var/db/timezone/zoneinfo`, a link `tzinit` makes again at every start: the rules for 601 zone names, `zone.tab`, `iso3166.tab` and `+VERSION`, with the stock modes, 0644, and 0444 for the three text files. 590 names are the stock ones and 11 are new since 2016e, among them `Europe/Kyiv` and `America/Ciudad_Juarez`. The three stock names 2026f no longer has keep their 2016e meaning: `Canada/East-Saskatchewan` is written as `America/Regina`, `US/Pacific-New` as `America/Los_Angeles` and `posixrules` as `America/New_York`.
 
-Eleven rows of the second chart cannot be upgraded by putting a file in place: zlib, bzip2, XZ Utils, libarchive, libiconv, ncurses, SQLite, libxml2, libxslt, ICU and libpcap are inside the shared library cache, which iOS loads before any file of the same name. The steps above build their own copies of the ones they need. Safari and WebKit have no upgrade to make, and `ppp` is Apple's own version of it, which only iOS uses.
+What the files had to be for iOS 9:
+
+- The full form, which tz calls fat, without leap seconds or `backzone`, as the stock folder was. iOS 9's C library reads only the 32-bit part of a file, at most 370 transitions and 50 characters of abbreviations, and CoreFoundation at most 32 types; the recipe stops if a file holds more.
+- Plain files. The stock folder held only regular files, 105 groups of hard links, and a manifest has no hard links, so a name that tz makes a link is written as a copy; a put-back returns copies too.
+
+What stays is ICU's data file, `/usr/share/icu/icudt55l.dat`, with its own rules, 2016e. On iOS 9.3.5 CoreFoundation takes offsets, abbreviations and daylight saving from ICU by zone name, so Foundation and every app stay on 2016e and still cannot make the 11 new names; only the C library and what uses it, such as the shell's tools, logs and launchd's calendar jobs, move to 2026f. ICU 55 has no folder of its own for newer rules. `zic` and `zdump` belong to system-cmds, upgrade 22.
+
+Its check, `checks/zones.sh`, requires the first line of `/usr/share/zoneinfo/+VERSION` to read 2026f, then runs `/bin/date -d @N +%z` under `TZ` for 12 zones and times; ten of the answers differ under 2016e. It took 0.28 seconds on the iPad. There iOS 9's own `localtime_r` read all 601 files at 176 instants each, and every answer matched the files' 64-bit data in offset, daylight saving and abbreviation; CoreFoundation accepted every name it accepted before.
+
+What changes in use:
+
+- For zones whose rules changed after 2016e, the shell's clock and the apps' clock can disagree.
+- 222 of the stock names show another abbreviation at the same offset in `%Z`, such as -03 for BRT, as tz has written them since 2017.
+- In the main form `Europe/Dublin`, `Africa/Casablanca` and `Africa/El_Aaiun` have negative daylight saving, and so do `Africa/Windhoek` for 1994 to 2017 and `Europe/Prague` for 1946 and 1947: `tm_isdst` is the other way round from 2016e, while the offsets are right.
+- 50 names that had rules of their own in 2016e are links in 2026f and follow their target before 1970, and 11 of them in some years after it too, such as `WET` from 1970 to 1996.
+- Programs that are running keep the rules they loaded until they start again; the restart that ends the trial brings them all to 2026f.
+
+### Upgrade 3: zlib
+
+`03-zlib` adds Fleet Finch's own zlib 1.4 as `/usr/lib/fleetfinch/libz.1.dylib`, 123,664 bytes, one file at its install name. The upgraded OpenSSH and dpkg link it.
+
+Nothing is replaced. iOS keeps its zlib 1.2.5 inside the shared library cache, where no file can replace it, so Apple's programs and the old `dpkg-deb` go on using that one, and the zlib row of the second chart goes on showing it.
+
+The recipe runs zlib's own `configure` for the device and takes the shared library. zlib needed no change for iOS 9. Its headers stay in the recipe's stage for the recipes of OpenSSH and dpkg, which compile against it, and are not shipped.
+
+Its check loads the library and calls `zlibVersion`, which must say 1.4.
+
+The upgraded OpenSSH and dpkg loaded it on the iPad in their own tests, before either was installed.
+
+### Upgrade 4: OpenSSL
+
+`04-openssl` takes the openssl row from 0.9.8zg-13 to 4.1.0: OpenSSL 4.1.0 as `/usr/bin/openssl`, Fleet Finch's own `libcrypto.4.dylib` and `libssl.4.dylib` in `/usr/lib/fleetfinch`, which OpenSSH 10.6 links, and a new `/private/etc/ssl/openssl.cnf`, 4 files, 5,329,315 bytes. `OPENSSLDIR` is `/private/etc/ssl`, so the command and the libraries find the `cert.pem` of upgrade 1 with no options, which is why it needs that upgrade.
+
+The settings file is OpenSSL 4.1's own. The 0.9.8 one made 1024-bit RSA keys and SHA-1 signatures by default and wrote `$HOME/.rnd`; with the new one `openssl req -x509 -newkey rsa` made a 2048-bit key signed with SHA-256 and wrote no `.rnd` on the iPad. It is replaced only if it is the stock file. No 0.9.8 program that stays reads it: of the files on the device that name the 0.9.8 libraries, only the old `/usr/bin/openssl` loaded the settings.
+
+What stays: the 0.9.8 `libcrypto` and `libssl` with their links, their ten engines, and `/usr/lib/ssl` with the old scripts in `misc`, for OpenSSH 6.7, which links them until upgrade 5. `c_rehash` and `CA.pl` are Perl scripts, and `openssl rehash` now does the work of `c_rehash`.
+
+What iOS 9 needed:
+
+- A Configure target of its own, `fleetfinch-ios-armv7` in `recipes/04-openssl/targets.conf`, with OpenSSL's ARM assembly turned on.
+- `arm-xlate-ios32-armcap.patch` makes OpenSSL's assembly translator emit again, for 32-bit iOS, the pointer through which the assembly reads `OPENSSL_armcap_P`, without which LLVM refuses the assembly.
+- `USE_ATOMIC_FALLBACKS`: iOS 9's compiler runtime has no `__atomic_is_lock_free`, so OpenSSL's atomic operations on integers take a lock; those on pointers, and reference counts, stay lock-free.
+- `--with-rand-seed=devrandom`: libcrypto seeds from `/dev/urandom`, which it keeps open, because iOS 9's CommonCrypto random source hangs or crashes in a child forked after the parent used it, which broke every OpenSSH login. A forked child reseeds through the open descriptor, also inside the empty root where `sshd-auth` runs.
+- `no-module`: the legacy provider is built into libcrypto, so nothing is loaded from disk, and `-provider legacy` still gives DES, RC2, RC4, Blowfish, CAST5, IDEA, SEED, MD4 and MDC2. MD2 is gone.
+
+Its checks: `openssl version`; `OpenSSL_version` called in libcrypto; and `checks/openssl.sh`, which compares SHA-256 of `abc` and AES-128 of the FIPS 197 example with the published answers, verifies Let's Encrypt R13 against the default trust store at a fixed time, and draws two random numbers that must be 32 hex digits each and differ.
+
+What changes in use: TLS connections from the iPad verified with the default trust store alone, and `c_hash` in `/usr/lib/ssl/misc` prints the subject hash of OpenSSL 1.0 and later, which differs from 0.9.8's. The upgrade adds 5.3 MB to the system volume.
+
+### Upgrade 5: OpenSSH
+
+`05-openssh` takes the openssh row from 6.7p1-13 to 10.6p2: 15 files, 6,147,180 bytes, and the link `/usr/bin/slogin` to `./ssh` made again. Its eleven programs replace the old ones at their paths: `ssh`, `scp`, `sftp`, `ssh-add`, `ssh-agent`, `ssh-keygen` and `ssh-keyscan` in `/usr/bin`, `sshd` in `/usr/sbin`, and `sftp-server`, `ssh-keysign` at mode 4711 and `ssh-pkcs11-helper` in `/usr/libexec`. `sshd-session` and `sshd-auth` come beside them in `/usr/libexec`, since `sshd` runs both for every connection. It also replaces `/private/etc/ssh/moduli` and, only if it is the stock file, `sshd_config`. The programs that use them link Fleet Finch's `libcrypto.4` and `libz.1`; `scp`, `sftp` and `sftp-server` link neither.
+
+The new `sshd_config` is upstream's with the device's settings: only the RSA host key, which the clients already know, so they see no changed key; `PermitRootLogin yes`, which was 6.7's default and which the desktop app's password step at enrolment needs; both `authorized_keys` and `authorized_keys2`; `GatewayPorts clientspecified`, `X11Forwarding yes` and `UseDNS no`. The lines 10.6 no longer takes are gone: `Protocol 2`, the rsa1 and DSA host keys, and `UsePrivilegeSeparation no`, since privilege separation is no longer optional.
+
+What stays: `sshd-keygen-wrapper`, the launch service and `ssh_config`, which work unchanged; the three host keys, of which 10.6 reads only the RSA one; and `/var/empty` and the `_sshd` user, which privilege separation now uses. It is built without PAM, as the old one ran, and without Kerberos and security keys; sessions are recorded in utmpx through `pututxline`, as 6.7 recorded them.
+
+What iOS 9 needed:
+
+- `closefrom-guarded.patch` makes `closefrom()` leave alone the descriptors that iOS's own libraries hold with a guard against closing; without it iOS killed `sshd` with `EXC_GUARD`.
+- `rlimit-sandbox-cross.patch` lets `configure` assume, when it cannot run its test, that `select` works under a limit of descriptors, as it does here, so the `rlimit` sandbox can take the place of the Darwin one: iOS 9 has no `pure-computation` profile.
+- It needs libcrypto seeded from `/dev/urandom` (upgrade 4): seeded by CommonCrypto, every login died after authentication.
+
+Its checks: `ssh -V`; `sshd -t` on `/etc/ssh/sshd_config`; and `checks/login.sh`, which makes a throwaway key, starts `sshd -i` as launchd starts it, with the installed settings and two lines of its own in front, pins the device's RSA host key, logs in as root, runs a command and copies a file over sftp.
+
+What changes in use:
+
+- The host key is signed with `rsa-sha2-512` or `rsa-sha2-256` only, and finite-field Diffie-Hellman is off by default, so a client without `rsa-sha2` or elliptic-curve key exchange can no longer connect. The desktop app negotiates `mlkem768x25519-sha256`.
+- For the few seconds of an install or a put-back the new `sshd` meets the old `sshd_config`: key logins work, and root password logins are refused.
+- Each connection now starts four programs, the wrapper, `sshd`, `sshd-session` and `sshd-auth`, and the session's monitor ends with status 255, which launchd may log. Logins took 0.31 seconds, against 0.36 with the old `sshd`.
+
+### Upgrade 6: ncurses
+
+`06-ncurses` takes the ncurses row from 5.7-15 to 6.6: 10 files, 990,240 bytes, and 3 links. The wide-character libraries `libncursesw.6`, `libformw.6`, `libmenuw.6` and `libpanelw.6` go in `/usr/lib/fleetfinch`, and `clear`, `infocmp`, `tic`, `toe`, `tput` and `tset` replace the 5.7 programs in `/usr/bin`, with `captoinfo`, `infotocap` and `reset` made again as links.
+
+What stays:
+
+- The 5.7 libraries in `/usr/lib`, which `dselect` links until upgrade 19. `bash` and readline 6.0 use iOS's own ncurses 5.7 from the shared library cache until upgrades 7 and 8.
+- The terminal descriptions in `/usr/share/terminfo`, which 6.6 reads as they are. `tic` 6.6 would write the 256-colour entries in a form neither 5.7 library reads, so the database is not compiled again.
+
+What iOS 9 needed:
+
+- `ttydev.diff`: the iOS 9.3 SDK has no `sys/ttydev.h`, so its 18 speed codes are written in its place, as the kernel's sources define them.
+- It is built with `--disable-mixed-case`, so descriptions are found through the hex-named folders, `78/xterm` for `x/xterm`, as both 5.7 libraries on the device find them; all three read the same files, and an entry the new `tic` adds is found by all three.
+
+Its checks: `curses_version` in `libncursesw.6` must say 6.6; `new_form`, `new_menu` and `new_panel` must be in their libraries; `infocmp -V`; and `tput -T xterm-256color colors` must print 256, which shows the database is found and read.
+
+What changes in use:
+
+- Through all three libraries on the device, every one of the 228 entries they can read gave the same capabilities, byte for byte.
+- With a terminal, `clear` and `tput clear` pad vt100's sequence with NUL bytes. Without one, `tput init` and `tput reset` end with status 10, `reset` and `tset` with 10 instead of 1, and `tput clear` with `TERM=dumb` with 2 instead of 1.
+- `reset` no longer clears tab stops on a terminal whose tabs are 8 apart, and no longer prints the erase and interrupt keys when they are the usual ones.
+- An entry compiled on the device with a number above 32767 is written in the extended format, which the 5.7 libraries cannot read.
+
+### Upgrade 7: readline
+
+`07-readline` takes the readline row from 6.0-8 to 8.3: GNU readline 8.3 with its six official patches, as `libreadline.8.dylib` and `libhistory.8.dylib` in `/usr/lib/fleetfinch`, 2 files, 404,944 bytes. Both link only `libncursesw.6` of upgrade 6 and `libSystem`; `libhistory` names `libncursesw.6` without using it, as upstream builds it. Nothing on the device is replaced: the 6.0 libraries and their eight links in `/usr/lib` stay for the old bash, the only program that links them, until upgrade 8.
+
+What iOS 9 needed, all of it in how it is built:
+
+- `bash_cv_termcap_lib=libncursesw` and `SHLIB_LIBS=-lncursesw`, so that it does not rest on `-lncurses`, which readline's settings for Darwin name and which in the iOS SDK means iOS's own 5.7 in the shared library cache.
+- Without upstream's `-undefined dynamic_lookup`, so that a symbol iOS 9 lacks fails the build, not the device.
+- `ac_cv_func_chown_works=yes`: with the guess `configure` makes when it cannot run its test, a history file readline rewrote went to whoever ran it; on the iPad, root saving mobile's history left the file owned by root.
+- `ac_cv_func_strcoll_works=yes`: with the guess, completions were sorted by their first byte as a signed number, so on the iPad a name beginning with é came first.
+- `bash_cv_func_sigsetjmp=missing` and `bash_cv_wcwidth_broken=yes`, the answers the same tests gave when bash's build ran them on the iPad: `siglongjmp` does not restore the signal mask on iOS 9 armv7, and iOS's `wcwidth` fails readline's test of it.
+
+Its checks: `rl_library_version`, read as a variable, must be 8.3, and `libhistory` must have `add_history`, `read_history` and `write_history`.
+
+What changes in use: bracketed paste is on, as upstream has had it since 8.1, so each prompt is wrapped in `ESC[?2004h` and `ESC[?2004l`; `TERM=dumb` turns it off, and so does `set enable-bracketed-paste off` in an inputrc. The device has no `/etc/inputrc`, so readline runs on its defaults.
+
+### Upgrade 8: bash
+
+`08-bash` takes the bash row from 4.0.44-16 to 5.3.20: GNU bash 5.3 with its 20 official patches as `/bin/bash`, and `bashbug` 5.3.20 in `/usr/bin` at mode 0555, 2 files, 736,012 bytes. `/bin/sh` stays the link to bash, so every shell script on the device now runs on 5.3.20 in POSIX mode. It links readline 8.3 and ncursesw 6.6 of upgrades 7 and 6, and iOS's own `libiconv`. The old bash calls itself 4.0.40, although dpkg records it as 4.0.44-16.
+
+What stays: the readline 6.0 libraries, and `/etc/profile` and `/etc/profile.d/terminal.sh`, which login shells read as before. Loadable builtins, headers and manual pages are not shipped.
+
+What iOS 9 needed:
+
+- Answers for `configure` measured on the iPad, by running its own 31 test programs there, in place of the guesses it makes when it cannot: no `/dev/fd` and no `/dev/stdin`, where the build machine said both exist, which would have broken redirections to `/dev/stderr` and process substitution; a wait status offset of 8; `sigsetjmp` taken as missing, since `siglongjmp` does not restore the signal mask on iOS 9 armv7; and `strcoll`, `mktime`, `getcwd`, named pipes and the rest as the device answered.
+- Here-documents use the device's own pipe size, 65,536 bytes.
+- `fifo-open.diff`, a change of Fleet Finch's own, blocks `SIGCHLD` while bash opens a file for a redirection or for `.`: on iOS a reader waiting to open a FIFO gets `EINTR` when the writing child ends, and the data is lost, so `cmd < <(fast command)` hung. The old bash fails the same way. With the patch, 160 rounds of four such forms passed on the iPad.
+
+Its checks: `bash --version`; `/bin/sh -c` with a small POSIX script that must report bash 5.3.20 in POSIX mode; and `checks/wrapper.sh`, which runs a copy of the pattern of `sshd-keygen-wrapper` with stand-ins for `ssh-keygen` and `sshd`, once through `#!/bin/sh` and once through `/bin/bash`.
+
+What changes in use, all of it bash 5's:
+
+- `&` in the replacement of `${v/p/r}` stands for the match, and `.*` no longer matches `.` and `..`. A scan of the 26 shell scripts on the device and of every script of the upgrades and the desktop app found none whose result changes.
+- In POSIX mode `VAR=x func` no longer keeps `VAR` after the call, `.` of a missing file ends a shell that is not interactive, and an expansion error is fatal.
+- Redirections to `/dev/stdin`, `/dev/stdout`, `/dev/stderr` and `/dev/fd/N` work through bash's own emulation, where the old bash failed.
+- `MACHTYPE` is `arm-apple-darwin` and `OSTYPE` is `darwin`, without the 9.
+
+### Upgrade 9: bzip2
+
+`09-bzip2` takes the bzip2 row from 1.0.5-8 to 1.0.8: `libbz2.1.0.dylib` 1.0.8 in `/usr/lib/fleetfinch` first, then `/bin/bzip2`, which links it, and `/bin/bzip2recover`, 3 files, 225,632 bytes, with `bunzip2` and `bzcat` made again as links to `bzip2`. The upgraded dpkg links the same library. Upstream's Makefile only compiles; the recipe links the library and the programs itself, and the library exports the same 35 `BZ2_` functions as iOS's own.
+
+What stays: iOS's libbz2 1.0.6 in the shared library cache, which Apple's programs and the old `dpkg-deb` go on using, and the links `/usr/lib/libbz2.dylib` and `libbz2.1.0.5.dylib` to it. That copy is still open to CVE-2019-12900 and cannot be replaced. The old package had no `bzgrep`, `bzmore` or `bzdiff`, and none is added.
+
+What iOS 9 needed: `bzip2recover-format.patch` prints the positions of the blocks with `%llu` instead of `%Lu`, which Darwin's `printf` ignores for integers, so that `bzip2recover` no longer gives the end of every block as 0. The files it recovered were right before too.
+
+Its checks: `BZ2_bzlibVersion` must say 1.0.8; `bzip2 --help` must print `Version 1.0.8`, a text that comes from the library, so it shows the new library is the one loaded (`--version` would go on to compress its input); `bzip2recover` with no arguments must end with status 1 and print its version; and `checks/round-trip.sh` compresses the upgrade's own files, tests them with `bunzip2 -t`, reads them back with `bzcat` and compares.
+
+What changes in use: `bzip2 -tq` on a damaged file ends with status 2, where the old one ended with 0, a fix upstream made in 1.0.7. Output at `-9` was byte for byte the old program's.
+
+### Upgrade 10: XZ Utils
+
+`10-xz` takes the lzma row from LZMA Utils 4.32.7-5 to XZ Utils 5.8.4: 8 files, 477,717 bytes, and 15 links. `liblzma.5.dylib` 5.8.4, with threads, goes in `/usr/lib/fleetfinch` for these programs and the upgraded dpkg. In `/usr/bin`, `lzmadec` and `lzmainfo` are replaced, `lzma`, `unlzma` and `lzcat` become links to `xz`, and the old scripts `lzdiff`, `lzgrep` and `lzmore` become links to `xzdiff`, `xzgrep` and `xzmore`, with `lzcmp`, `lzegrep`, `lzfgrep` and `lzless` pointed at them. New beside them are `xz`, `xzdec`, `xzdiff`, `xzgrep` and `xzmore`, and the links `unxz`, `xzcat`, `xzcmp`, `xzegrep` and `xzfgrep`. `xzless` is not shipped; `lzless` pages through `xzmore`, as it paged through `lzmore` before.
+
+What stays: `liblzmadec` and its links in `/usr/lib`, which nothing links once this upgrade is in, and iOS's liblzma 5.0.5 in the shared library cache for Apple's programs. The old `lzmadec` and `lzmainfo` could not run on iOS 9.3.5 at all.
+
+What iOS 9 needed: `scripts-without-expr.patch` makes `xzdiff` and `xzgrep` split names and options with the shell's own parameter expansion instead of `expr`, which the device did not have until upgrade 13; without it `xzdiff` given one file, and `xzgrep` given options run together, such as `-il`, failed. The scripts start with `#!/bin/sh` whatever shell the build machine has, and `configure` found no `clock_gettime` or `futimens` in the iOS 9.3 SDK and uses `gettimeofday` and `futimes`.
+
+Its checks: `lzma_version_string` must say 5.8.4; `xz --version`; and `checks/round-trip.sh`, which compresses and tests with `xz`, `xzdec`, `lzma -c` and `lzma -dc` as the old `dpkg-deb` runs it, `lzmadec` and `lzmainfo`, and compares each result.
+
+What changes in use: `xz` compresses at `-6` with threads by default. On the 512 MB iPad 2 that wants about 166 MiB, past the soft limit of 126 MiB, so `xz` falls back to one thread; `-9` would want about 674 MiB, and unpacking a `-6` file takes 9 MiB. Files the iPad made were byte for byte what xz 5.8.1 makes elsewhere, and the old `lzma` read what the new one wrote.
+
+### Upgrade 11: gzip
+
+`11-gzip` takes the gzip row from 1.6-7 to 1.15: `/bin/gzip`, which links only `libSystem`, and beside it in `/bin` the 13 scripts the old package had, `gunzip`, `uncompress`, `zcat`, `zcmp`, `zdiff`, `zegrep`, `zfgrep`, `zforce`, `zgrep`, `zless`, `zmore`, `znew` and `gzexe`: 14 files, 163,882 bytes, all of the old package. `uncompress` was a hard link to `gunzip` and is now a copy, since a manifest has no hard links. iOS has no gzip of its own; on the device `tar -z` is what runs `/bin/gzip`, and `dpkg-deb` unpacks `.gz` members with zlib.
+
+The source needed no change. The scripts start with `#!/bin/sh`, find `gzip` on the `PATH` and run grep as `/bin/grep`, where the device has it, and `zless` is built whether or not the build machine has `less`.
+
+The manifest places `zcmp` before `zdiff`, and `zegrep` and `zfgrep` before `zgrep`, since the old ones pass the scripts they call an option the new ones refuse; a put-back runs the other way, so an old script never calls a new one.
+
+Its checks: `gzip --version`, and `checks/round-trip.sh`, which compresses a small text with `-9 -n`, tests it, unpacks it and compares it, sends it through `gzip -c | zcat`, and reads a fixed stream made elsewhere by gzip 1.13.
+
+What changes in use:
+
+- `GZIP` in the environment is ignored except for `-1` to `-9`, `--rsyncable` and `--synchronous`, as since 1.14. Nothing on the device sets it.
+- `zgrep -l` and `zgrep -L` end with grep's status, 0 where the old ones gave 1.
+- Some uses need tools the device did not have: `zgrep -in`, `zdiff` and `zcmp` given one file, `znew -K`, programs packed by `gzexe` and `gzexe -d` need `expr`, `wc`, `tail` or `basename`, and `zless` and `zmore` need a pager. They work once upgrades 13 and 25 are in, and without them fail exactly as the old scripts did.
+- With `-9 -n` the output was byte for byte gzip 1.6's.
+
+### Upgrade 12: tar
+
+`12-tar` takes the tar row from 1.29-10 to 1.35: `/bin/tar`, where the link `/usr/bin/tar` still points, and `/usr/libexec/rmt`, 2 files, 483,248 bytes, all the old package had. `tar` links `libSystem` and iOS's own `libiconv`, `rmt` only `libSystem`. It still runs the compressors by name from the `PATH`, and `/bin/sh` for `-I` and `--to-command`.
+
+What iOS 9 needed:
+
+- `link-iconv.patch` adds `libiconv` to tar's link line, without which 1.35 does not link on Darwin; upstream's next test release does the same.
+- `--disable-year2038`: `time_t` is 32 bits on armv7 iOS, as it was for 1.29, so dates after 2038-01-19 cannot be stored.
+- `rmt` is built by asking for it, since `configure` leaves it out without `sys/mtio.h`, which the iOS SDK lacks. It opens, reads, writes and seeks as before, and answers tape commands with "Operation not supported".
+- The remote shell is `/usr/bin/ssh`, since `/usr/bin/rsh`, the old default, is not on the device.
+
+Its checks: `tar --version`, `rmt --version`, and `checks/round-trip.sh`, which archives a folder with modes, a hard link and a symbolic link, lists it, copies it through a pipe with the `tar` on the `PATH` as the desktop app does, unpacks it with `dpkg-deb`'s own command line, `tar -xmf - --warning=no-timestamp`, and makes and unpacks a `.tar.gz`, comparing each copy; the hard link is checked by the inode numbers `ls -i` gives. It leaves out `-j` and `-J`, so that a fault in a compressor's own upgrade cannot put tar back.
+
+What changes in use:
+
+- A name such as `host:file` whose host resolves now opens an SSH connection as the caller, where the old tar failed at once. `--force-local` or a leading `./` avoids it, as before.
+- Since 1.30 creating an archive ends with status 2 when options such as `--exclude`, `-C` or `-T` come after the file names, and members named with `..` are skipped when unpacking; since 1.33 a `-T` list takes only options that select files; absolute names bring one more notice on standard error.
+- 1.35's archive of a tree was byte for byte 1.29's, and each read the other's.
+
+### Upgrade 13: coreutils
+
+`13-coreutils` takes the coreutils-bin row from 8.12-9 to 9.12, each program a file of its own: 102 files, 11,628,864 bytes, all linking only `libSystem`, and `printf` iOS's own `libiconv` as well. It replaces the 29 programs coreutils-bin left on the device: `cat`, `chgrp`, `chmod`, `chown`, `cp`, `date`, `dd`, `dir`, `echo`, `false`, `kill`, `ln`, `ls`, `mkdir`, `mknod`, `mktemp`, `mv`, `pwd`, `readlink`, `rm`, `rmdir`, `sleep`, `stty`, `touch`, `true`, `uname` and `vdir` in `/bin`, and `df` and `dirname` in `/usr/bin`. It adds the 73 the device never had, 8,222,784 bytes of them: `[`, `expr`, `hostname`, `link`, `test` and `unlink` in `/bin`, where macOS keeps them, and the rest in `/usr/bin`, among them `tail`, `wc`, `basename`, `sort`, `cut`, `id` and `md5sum`, which, with `expr`, the shipped scripts call; the manifest's `about` names all 73.
+
+Left out are `chcon` and `runcon`, which need SELinux; `stdbuf`, which works by loading a library into the program it runs; `chroot`, since iOS 9's dyld cannot map the shared library cache under a changed root, and every program started there stopped with status 133; and `arch` and `sync`, which system-cmds has. The setuid `/bin/su` of 8.12 stays, since coreutils no longer has one, and so does `/bin/df`, which no package owns and which `/usr/bin/df` comes before on every `PATH` in use.
+
+What iOS 9 needed:
+
+- `uname-hardware-platform.patch` makes `uname -i` print the board name from `hw.model` again, so that `uname -a` reads as 8.12 printed it.
+- Answers for gnulib's tests that `configure` cannot run when it cross-compiles, each one from gnulib's own test program run on the iPad: `utimes` works, where with the guess `touch -` failed with "Function not implemented"; `fcntl.h` is sound, where `dd` refused `iflag=nofollow`; `fchmodat` works, where `chmod -h` on a link did nothing; and three answers about `getcwd`, where `pwd -P`, `realpath` and `readlink -f` failed for mobile below a folder it may not read.
+- `df` uses `statfs`, which suits Darwin; without that answer `configure` quietly leaves `df` out.
+- `--disable-year2038`: dates after 2038-01-19 03:14:07 UTC are refused, as 8.12 refused them.
+
+Its checks: `ls --version`; `checks/everyday.sh`, which asks the 101 programs that answer `--version` for it, checks `test` by what it does, and runs the commands the device and the desktop app use, such as the `ls -ln` format, `df -k / /private/var` and the steps on `authorized_keys`; and `checks/scripting.sh`, which calls the most used of the new programs by their full paths. Its `nice` test expects the starting niceness plus 5, so it passes at whatever niceness it is started. They took 2 to 4 and 5 to 6 seconds on the iPad.
+
+What changes in use:
+
+- `ls` on a terminal quotes names with spaces or bytes outside ASCII, as upstream has since 8.25; `ls -N` or `QUOTING_STYLE=literal` gives the old look. A newline in a name shows as `?`, also in a pipe.
+- Messages quote as `'x'` and begin with the bare program name; `df` leaves out `devfs` unless given `-a`; `stty` calls `^O` "discard".
+- `date -I` with a time prints `+00:00`; `mv` of a hard link onto its twin is refused; `ln` follows links by default, as BSD `ln` does.
+- The gzip scripts' `zgrep -in`, `zdiff` and `zcmp` given one file, `znew -K` and `gzexe` work now, and `dpkg-maintscript-helper` has the `md5sum` that its `rm_conffile` and `mv_conffile` call.
+
+### Upgrade 14: sed
+
+`14-sed` takes the sed row from 4.1.5-8 to 4.10: GNU sed 4.10 at `/bin/sed`, 193,936 bytes, the only file the old package had. It links only `libSystem`, where the old one also linked iOS's `libiconv` and `libgcc_s`. It is built without translations and without ACLs, extended attributes or SELinux, so `sed -i` keeps a file's owner, mode and setuid bit but not an ACL, as 4.1.5 did. The source needed no change; gnulib stands in for `clock_gettime` and `mkostemp`, which came with iOS 10, and brings its own regular expressions.
+
+Its checks: `sed --version`; `sed -n -E` with groups and back-references through `/bin/sh`, on input that does not already hold the answer; and `checks/in-place.sh`, which edits with `-i.old` and compares the result and the backup, checks that mode 0750 is kept, runs `-i -n` with a range, checks that no temporary file is left behind, and runs `-E` with `$!N` and a newline in the pattern.
+
+What changes in use, all of it upstream's:
+
+- Messages quote as `'x'`, and `--version` prints `(GNU sed) 4.10`.
+- With `-i` and `-s` the hold space starts empty for each file.
+- A class such as `[:alpha:]` outside brackets is an error (status 4), an unknown option ends with 1 instead of 4, `\x26` in a replacement is a literal `&`, and `--posix` turns `\+` off. `F` is new and `L` is gone.
+- The device has no locale data, so sed works in the C locale, as before.
+
+In 126 comparisons on the iPad, the sed commands of every script on the device, and of the scripts of the gzip, XZ and findutils upgrades, gave the same results with both versions, and 4.10 was 2 to 9 times faster on a file shaped like the system log.
+
+### Upgrade 15: grep
+
+`15-grep` takes the grep row from 2.5.4-3 to 3.12: `/bin/grep`, 212,160 bytes, linking only `libSystem`, and `/bin/egrep` and `/bin/fgrep`, which were programs of their own and are now 33-byte scripts that run `/bin/grep -E` and `/bin/grep -F`: 3 files, 212,226 bytes, all of the old package. Like the old grep it has no Perl regular expressions and no translations.
+
+What iOS 9 needed:
+
+- `stackvma-without-macos-headers.patch` drops two headers from gnulib's stack-overflow handler, `libc.h` and `nlist.h`, which the iOS 9.3 SDK lacks and from which it uses nothing.
+- `egrep-without-warning.patch` makes the scripts run `/bin/grep` by its path, whatever `PATH` the caller has, and without the warning upstream's scripts print.
+
+Its checks: `grep --version`; an `egrep` pattern with alternation through `/bin/sh`; and `checks/options.sh`, which makes 24 calls of grep, egrep and fgrep, among them the desktop app's `grep -qxF` and `grep -vF` on keys, each with nothing on standard error.
+
+What changes in use, all of it upstream's:
+
+- "Binary file X matches" goes to standard error as `grep: X: binary file matches`, and `grep -c ''` counts the pieces between NUL bytes of a binary file; `grep -a -c ''` counts its lines.
+- A folder among the files named is an error with status 2, also when another file matches; the old grep passed over it.
+- `-r` no longer follows links inside the tree, as `-R` does, and `-r` with no file searches the current folder.
+- Among several `-F` patterns an empty one matches every line, where the old grep ignored it. The desktop app's `grep -vF`, which revokes keys, would empty `authorized_keys` if a key it passed were empty; the keys come from trimmed `.pub` files.
+- Stray backslashes draw a warning, messages begin with `grep:`, `-v -c ''` prints nothing where the old grep printed 0, and `-u` and `GREP_OPTIONS` are gone. `egrep` and `fgrep` start `/bin/sh` first, about 10 ms more.
+
+### Upgrade 16: findutils
+
+`16-findutils` takes the findutils row from 4.2.33-7 to 4.11.0: `find`, `xargs`, `locate` and `updatedb` in `/usr/bin` and `frcode` in `/usr/libexec`, 5 files, 618,445 bytes, with `updatedb` last, after the programs it runs. They link only `libSystem`. `updatedb` writes its LOCATE02 database to `/var/cache/findutils/locatedb`, as before. `/usr/libexec/code` and `bigram` stay; findutils no longer has them, and nothing uses them.
+
+What iOS 9 needed:
+
+- `updatedb-without-sort.patch`: while `/usr/bin/sort` is missing, `updatedb` passes `find -print0` through `/bin/cat` to `frcode -0`, which needs no sorted input. Before, the old and the new `updatedb` alike printed that `sort` was missing, ended with status 0 and wrote an empty database; no database had ever been made on the device.
+- `SORT_SUPPORTS_Z=true`, which a cross build cannot find out: once upgrade 13 has put `sort` in `/usr/bin`, `updatedb` sorts with `sort -z`, so a name holding a newline is not split in two.
+
+Its checks: `find --version`; `find /tmp -maxdepth 0 -printf '%y%Y %p %l\n'`, which must print `ld /tmp private/var/tmp`; and `checks/walk.sh`, which checks all five versions and, in a folder under `/tmp`, `-printf`, depths, `-H`, tests of name, type, permissions and path, `-exec` with `;` and `+`, `-newer`, `-print0` with `xargs -0` over names holding a space and a newline, `xargs -n`, `-I` and `-0 -n1 sh -c`, `-xdev` against the `/private/var` mount, and `updatedb` with `locate`.
+
+What changes in use, all of it upstream's:
+
+- `-mount` now leaves out mount points (POSIX 2024), `-perm +MODE` is gone (`-perm /MODE`), `-execdir` and `-okdir` refuse `{}` as the command, and operators written with a dash, such as `-!`, draw a warning.
+- `-printf`'s `%t`, `%a` and `%c` and its seconds and epoch fields print ten digits of fraction, and `%k`, `%b` and `-ls` give a link the space it takes, where 4.2.33 gave 0.
+- `updatedb` separates names with NUL, sets `LC_ALL=C`, also prunes `/proc` and a few network file systems, and has no `--old-format`. With no options it walks all of `/`, `/private/var` included, as the old one meant to.
+- `locate` with no database prints nothing, and given a missing one with `-d` it ends with 0. `xargs` recovers from "Argument list too long", which the old one could not.
+
+A listing of the whole system volume, 58,669 entries, was byte for byte the old `find`'s.
+
+### Upgrade 17: diffutils
+
+`17-diffutils` takes the diffutils row from 2.8.1-6 to 3.12: `cmp`, `diff`, `diff3` and `sdiff` in `/usr/bin`, the four programs the old package had, 4 files, 432,736 bytes, linking only `libSystem` and built without translations. `diff3` and `sdiff` run `/usr/bin/diff` by its path, where the old ones took the first `diff` on the `PATH`. As before, `diff -l` looks for `/usr/bin/pr` and `sdiff`'s `e` command for `ed`, which the device does not have.
+
+What iOS 9 needed, and what 3.12 got wrong:
+
+- `stackvma-without-macos-headers.patch` is the same as grep's.
+- `gl_cv_func_strcasecmp_works` is set to the answer its test would guess on Darwin, since the test stops a cross build.
+- `cmp-l-exit-status.patch`: `cmp -l` ended with 0, "same", for files whose differences all came before the last block it read; upstream fixed this after 3.12.
+- `diff-n-missing-first-file.patch`: with `-N` and a missing first file, 3.12 never looked at the second, so `diff -ruN missing dir` failed with "Is a directory" and `diff -Nu missing file` gave the file the time 0, which `patch` takes for a file that is absent.
+- `diff3-x-brackets.patch`: `diff3 -X` brackets conflicts again, as its manual says and 2.8.1 did; an upstream change in 2021 had lost it.
+- The recipe touches the manual pages after patching, so that the build does not make them again by running the build machine's own `diff`.
+
+Its checks: `diff --version`; `cmp` of `/usr/bin/cmp` with itself; and `checks/compare.sh`, which with `LC_ALL=C`, `TZ=UTC0` and fixed file times checks the exact output and the statuses 0, 1 and 2 of all four programs, `diff -Nu` as dpkg runs it, `diff -r` and `-q`, and `diff3 -m` and `sdiff` under `PATH=/nowhere`, which shows that they run `/usr/bin/diff` by its path. It took 1.6 to 2.4 seconds on the iPad.
+
+What changes in use, all of it upstream's:
+
+- Binary files that differ make `diff` and `sdiff` end with 1 instead of 2.
+- Messages begin with `diff:` or `cmp:` and quote as `'x'`, and `cmp`'s lines about the end of a file give the byte number.
+- `diff -l` without `pr` ends with 2 and a message, where it ended with 127; `-NUM` is accepted.
+- The new `diff3` needs the new `diff`, since it passes `---no-directory`; all four go in, and come back, together.
+
+### Upgrade 18: debianutils
+
+`18-debianutils` takes the debianutils row from 3.3.3ubuntu1-1p to 5.24: `/bin/run-parts`, 53,472 bytes, linking only `libSystem`, the only file the old package had; the old program calls itself 3.4.3. Nothing else of debianutils is added, and `/usr/bin/which` comes from shell-cmds, not from here. Nothing on the device calls `run-parts` today.
+
+Debian's archive of it has no `configure` script, so the recipe makes one with `autoreconf -f -i`, as Debian's own build does, and builds only `run-parts`. The source needed no change.
+
+Its checks: `run-parts --version`, and `checks/parts.sh`, which checks the exact output of `--test`, `--list`, a run with arguments and `--report --reverse` over five parts, then adds a part that exits with 3 and requires `run-parts` to end with 3 and report it. The old `run-parts` fails it, ending with 1.
+
+What changes in use, all of it upstream's:
+
+- It takes several folders and merges their parts by name, the first folder's file winning.
+- A missing folder ends with 0 and no message, where the old one printed an error and ended with 1; a broken link is passed over silently; and it ends with the status of the last part that failed instead of 1.
+- `--lsbsysinit` accepts names with an underscore, `--help` and `--version` print on standard output, and `--stdin`, `--debug`, `-A` and `-B` are new. `--stdin` writes its copy to `/tmp/run-parts.stdin.XXXXXX`, whatever `TMPDIR` says.
+
+### Upgrade 19: dpkg
+
+`19-dpkg` takes the dpkg row from 1.18.10-12 to 1.23.12: `dpkg`, `dpkg-deb`, `dpkg-query`, `dpkg-split`, `dpkg-divert`, `dpkg-statoverride`, `dpkg-trigger`, `update-alternatives`, `dselect` and `dpkg-maintscript-helper` in `/usr/bin`, and before them, since the new helper needs them, `/usr/bin/dpkg-realpath` and `/usr/share/dpkg/sh/dpkg-error.sh`: 12 files, 1,408,859 bytes. Every program links Fleet Finch's `libz`, `libbz2` and `liblzma`, and `dselect` also `libncursesw.6`, which is why it needs those four upgrades; libmd 1.3.0 is linked in for MD5. It still names the architecture `iphoneos-arm`.
+
+What stays: the records in `/var/lib/dpkg`, which 1.23.12 reads and writes in the same format, the old tables in `/usr/share/dpkg`, which only dpkg's Perl tools read, and `/etc/dpkg`. Not shipped: `start-stop-daemon`, the Perl tools, manual pages and translations. The helper never uses dpkg to install or put back an upgrade, so a broken dpkg cannot stop its own put-back.
+
+What iOS 9 and the device needed:
+
+- `iphoneos-arm.diff` names Darwin on ARM `iphoneos-arm`, as 1.18.10, every record on the device and Fleet Finch's own packages name it.
+- `extrainst.diff` runs a package's `extrainst_` script after unpacking, with `install`, or `upgrade` and the old version, as Cydia's dpkg did; on the iPad a test package's scripts ran in the same order with the same arguments under the old and the new dpkg.
+- `no-dyld-cache-check.diff` stops dpkg requiring `update_dyld_shared_cache` on the `PATH`, which iOS does not have.
+- `proc-pidpath.diff` declares `proc_pidpath`, since the SDK lacks `libproc.h`, and gives it a buffer of `PATH_MAX`; dpkg uses it only to name the process that holds the lock.
+- `negative-ids.diff` reads user and group numbers as signed: iOS's C library has no `fgetpwent` or `fgetgrent`, and dpkg's own reader turned `nobody` (-2) and `nogroup` (-1) into 0, root's number.
+- `no-basename.diff` makes `dpkg-error.sh` name its program with the shell's `${0##*/}`, since the device had no `basename`; the old helper ended with status 127 on every command for want of it.
+- `no-realpath.diff` makes `dpkg-maintscript-helper` resolve `DPKG_ROOT` with `cd -P` and `pwd -P`, since the device had no `realpath`.
+- `unused-colours.diff` removes the 19 colour variables of `dpkg-error.sh` that nothing shipped uses, which shellcheck flagged.
+
+Its checks: `--version` of each of the 11 programs, which must start with their libraries, and the helper must find `dpkg-error.sh`; `dpkg --print-architecture`; and `checks/install.sh`, which reads the real records once with `dpkg-query -W` and then, in a fresh database and root under `/tmp`, installs version 1.0 of a test package that ships in `checks/`, upgrades it to 2.0, verifies it, removes it and purges it, with members compressed by gzip, xz and bzip2, checking each step and the order of its maintainer scripts. It took 2 to 4 seconds on the iPad.
+
+What changes in use: on copies of the device's records, `dpkg-query` printed exactly what 1.18.10 printed for every query the desktop app and the helper make, with and without Cydia's set-aside records. The lock message now reads "... lock was locked by ... process with pid N", which the desktop app recognises as well as the old one, and dpkg makes `/var/lib/dpkg/lock-frontend` the first time it changes anything. The headers of `dpkg -l` and `dpkg-deb -I` are worded differently, and packages compressed with zstd still cannot be read. Once it is installed, `com.fleetfinch.base` provides `dpkg (= 1.23.12)` (Bundled upgrades), so a package that asks for a newer dpkg installs.
+
+### Upgrade 20: OpenPAM
+
+`20-openpam` takes the pam row from pam 32.1-4 to OpenPAM 35, Apple's successor to it: `libpam.2.dylib` in `/usr/lib/fleetfinch`, built from the same 42 sources as Apple's own library, OpenPAM's own `pam_deny` and `pam_permit` as `/usr/lib/pam/pam_deny.so.2` and `pam_permit.so.2`, and a rewritten `/private/etc/pam.d/login`: 4 files, 143,332 bytes. A policy that names `pam_x.so` makes the library load `/usr/lib/pam/pam_x.so.2`, never the old `pam_x.so`.
+
+The login policy had to change. The old one, in Linux-PAM's form, let `pam_unix` succeed alone and then required `pam_deny`; OpenPAM runs the whole chain again when it sets credentials and treats "sufficient" as "optional" there, so every login with the right password would have failed at that step. The new one is `auth required pam_nologin`, `auth required pam_unix`, `account required pam_permit`, `password required pam_deny` and `session required pam_uwtmp`. On the iPad, with a stand-in user, it let the right password in and refused a wrong one with the new library and with the old libpam.1 alike. It replaces the file only if that is the stock one. The other policies stay in the old form, since nothing uses them with the new library.
+
+What stays: libpam.1 of pam 32.1 with its links and its nine modules, and the other seven policies, for the old `login`, the only program that links them, until upgrade 22.
+
+What iOS 9 needed: `ios9.diff` keeps the library from asking dyld's shared cache for a module first, which takes a call from iOS 14, from trying to switch off library validation, which takes a private call, from falling back to macOS's built-in policies, which need `fmemopen` from iOS 11, and from falling back from `pam_x.so.2` to the old `pam_x.so`, whose modules are bound to libpam.1 and call functions libpam.2 does not have. It is built without Apple's support for managed policy files, so `/etc/pam.d` is the first place it reads.
+
+Its checks load the library and both modules and find `pam_start` and `pam_sm_authenticate`; the library has no version string to ask for.
+
+What changes in use: nothing until a program links libpam.2. A module the library cannot find makes `pam_start` fail with `PAM_SYSTEM_ERR`, refusing rather than allowing.
+
+### Upgrade 21: pam-modules
+
+`21-pam-modules` takes the pam-modules row from 36.1-5 to 217.100.6: the old set of modules built for libpam.2 as `pam_x.so.2` in `/usr/lib/pam`, beside the old `pam_x.so`, 7 files, 477,504 bytes. `pam_launchd`, `pam_nologin`, `pam_rootok` and `pam_uwtmp` come from pam_modules 217.100.6. That release no longer has `pam_unix`, `pam_wheel` or `pam_securetty`, so they come from the releases the device's old modules were built from: `pam_unix` from pam_modules 36.1, and `pam_wheel` and `pam_securetty` from pam 32.1. `pam_deny` and `pam_permit` come with upgrade 20. The other modules of 217.100.6 are not built: nothing on the device names them, and most need frameworks of macOS.
+
+What it needed:
+
+- `pam_modules.diff` gives `pam_launchd` the five launchd declarations it uses from the recipe's own `launchd.h`, since the SDK has none of their headers, and makes `pam_nologin`, which 217.100.6 made a module of the account step only, answer in the auth step again, as the old one did and as the device's policies use it.
+- `pam_unix.diff` makes 36.1's `pam_unix` ask for the password through OpenPAM's calls and keep its old behaviour: `try_first_pass`, `nullok`, a password prompt for a user that does not exist, and the expiry checks.
+- `pam.diff` builds `pam_wheel` and `pam_securetty` against OpenPAM's headers and stops `pam_wheel` writing past its list on a sixth `group=` option, which it now ignores, and freeing the wrong entries.
+
+Its checks load each module and find its `pam_sm_authenticate`, or `pam_sm_open_session` for `pam_launchd` and `pam_uwtmp`.
+
+What changes in use: nothing until a program uses libpam.2. With a stand-in user and the real policies on the iPad, `su` through `pam_wheel` refused mobile becoming root, as the old policy did, since mobile is in neither `admin` nor `wheel`. `pam_launchd` is shipped to keep the set whole; no policy names it, and its path as root was not run.
+
+### Upgrade 22: system-cmds
+
+`22-system-cmds` takes the system-cmds row from 433.8-14 to 1042.120.1: 21 of the old package's programs at the paths it left them, 21 files, 1,080,016 bytes. They are `/bin/sync`; `/sbin/dmesg`, `nologin` and `reboot`, which `/sbin/halt` still reaches; `/usr/bin/arch`, `getconf`, `getty`, `hostinfo`, `login`, `pagesize` and `passwd`; and `/usr/sbin/ac`, `accton`, `iostat`, `mkfile`, `pwd_mkdb`, `sysctl`, `vifs`, `vipw`, `zdump` and `zic`. `login` and `passwd` stay setuid root, mode 4755. `login` links the OpenPAM of upgrade 20 and reads `/etc/pam.d/login` with the modules of upgrade 21, so it needs both. `nologin` is now a program where it was a script, and it and `pagesize` belong to root, where the old ones belonged to uid 12270, a leftover of the machine the old package was built on.
+
+What stays: `/usr/sbin/update`, which the new release does not have; `/sbin/dynamic_pager`, which in the new release is another program; and the links `chfn` and `chsh`, which point at a `chpass` the device never had.
+
+What iOS 9 needed:
+
+- Each program is compiled as Apple's Xcode project compiles it, with `-Werror=implicit-function-declaration`, so that a call iOS 9 lacks fails the build. Twelve headers of the iOS 9 era that the SDK lacks are copied unchanged from Apple's sources into `recipes/22-system-cmds/include`.
+- `ios9.diff` makes nine small changes: `arch` uses the calls iOS 9 has for its search path and preferred architecture and drops `arm64e` and `arm64_32`, `iostat` uses `IOMasterPort`, `reboot` keeps the old program's `reboot2()` call to launchd, `vipw` uses `mkstemp`, `pwd_mkdb` reads uid and gid -2 correctly on 32 bits, `login` always uses the `login` policy, where upstream switches to `login.term`, which the device does not have, for `login -f`, and `ac`, `dmesg` and `passwd` lose or replace headers the SDK lacks.
+- `passwd-location.diff` makes `passwd -l FILE` act with the caller's own rights, as the old `passwd` did; upstream's would rewrite the named file as root for any user.
+- `zic` writes the full form by default, since tzcode 2022g writes the slim one, which iOS 9's C library cannot read.
+
+Its checks: `sysctl -n kern.ostype`, and `sysctl -n kern.boottime` in the form scripts read; `arch`; `login` with no arguments, which must print `login: ` and end with 0, showing that it starts with libpam.2; `passwd -i none`, which must refuse; and `checks/programs.sh`, which compares `pagesize`, `getconf PAGESIZE` and `sysctl hw.pagesize`, runs `hostinfo`, `dmesg`, `iostat` and `mkfile`, and has `zic` compile a zone that `zdump` reads back.
+
+What changes in use:
+
+- `passwd` changes only `/etc/master.passwd`, where the old one also rewrote `/etc/passwd`, and after a change it prints Apple's macOS warning about the keychain.
+- `sysctl -a` lists 797 values as `name: value`, where the old one printed `name = value` and stopped at `kern.exec`; `hw.availcpu` is gone, and `hw.activecpu` gives the same value.
+- `nologin` writes a line to the system log for each attempt.
+
+`halt`, `vifs`, `accton` and a real login were not run. `reboot` and `sync` made the last restart of the tests on 2026-11-30.
+
+### Upgrade 23: shell-cmds
+
+`23-shell-cmds` takes the shell-cmds row from 118-7 to 329: `killall`, `renice`, `script`, `time` and `which` in `/usr/bin`, the five programs the old package left on the device, 5 files, 259,360 bytes, linking only `libSystem`.
+
+What iOS 9 needed: `ios9.diff` drops from `killall` a header the SDK lacks and it does not use, and changes three things in `time`: it measures real time as Apple's `CLOCK_MONOTONIC` does, as the time of day less the time the system started, since iOS 9 has no `clock_gettime`; its `-l` leaves out the instruction, cycle and peak memory counts, which iOS 9's kernel does not keep; and the file of its `-o` is closed in the command it times, since iOS 9's `fopen` ignores the `e` flag. Time asleep counts, and setting the clock while a command runs can move its real time by up to a second.
+
+Its checks: `which sh` must print `/bin/sh`; `killall -l`; and `checks/programs.sh`, which starts a throwaway process named `fleetfinch-sleeper-PID`, finds it with `killall -s`, renices it, ends it with `killall -9` and checks that a second try finds nothing, checks that `script` gives its command a terminal and passes back its status, and that `time -p /bin/sleep 2` reports at least a second.
+
+What changes in use:
+
+- `killall` matches a process by the name in its argument list, the one `ps` shows, as macOS does; the old build matched the program's file name. `killall sshd` no longer finds the processes of SSH sessions, which show as `sshd: root@notty`, and login shells, which show as `-sh`, differ too.
+- `killall` prints signal names in lower case and has `-I` and `-q`.
+- `time -p` is no longer padded, and `time` ends with the timed command's signal, except after `SIGKILL`, when it ends with 1.
+- `renice N` alone ends with 0, and `script` sends `^D` first when its input is not a terminal. `which` is unchanged.
+
+### Upgrade 24: uikittools-ng
+
+`24-uikittools-ng` takes the uikittools row from 1.1.12 to uikittools-ng 2.1.8, another team's successor: 8 files, 425,312 bytes, in `/usr/bin`. `uicache`, `uiopen`, `sbreload`, `sbdidlaunch` and `ldrestart` replace the old ones; `cfversion` and `uiduid` are two copies of its `deviceinfo`, which picks its job by the name it is called by, and `gssc` is its `mgask`. Each is signed with the entitlements upstream gives it, and each links only iOS's own frameworks. No new names are added, and the old `iomfsetgamma` stays, since uikittools-ng has nothing like it.
+
+What iOS 9.3.5 needed:
+
+- `uicache.diff` makes `uicache`, with no option or with `-a` or `-p`, rebuild the whole list of apps with the call uikittools 1.1.12 and Fleet Finch's helper make on iOS 9, in place of uikittools-ng's own registration of one app, which needs Security functions iOS 9.3 does not export and would give every app a container, as iOS 9 does not; and `uicache` ends with 1 only when that rebuild fails, so a failed `-u` still ends with 0, as before, and does not stop a package script that ends with it.
+- `uiopen.diff` makes `--path` compare paths and build the program's path from what 9.3.5 has.
+- `sbdidlaunch.diff` makes it wait in a run loop, since on 9.3.5 a Darwin notification never reaches `dispatch_main()`, and listen for the two names uikittools 1.1.12 waited for as well.
+- `locale.diff` makes `deviceinfo locale` read `NSLocale`'s keys instead of properties from iOS 10.
+- `gssc.diff` stops `gssc` telling its user, on standard error, to use `mgask`, which is not installed.
+- The recipe's `xpc.h` declares the eight XPC functions `ldrestart` and `sbreload` use, since the SDK has no XPC headers.
+
+Its checks: `uicache --help` and `uiopen --help`, which load their frameworks, and `checks/prints.sh`, which runs `cfversion`, `uiduid` and `gssc ProductType ProductVersion` and prints only a verdict, so that no identifier of the device can appear in a message. It asks `gssc` two questions by name: a bare `gssc` asks about every question uikittools-ng knows, and iOS 9 logs an error for each of the 273 it does not, as the first install on the iPad showed.
+
+What changes in use: a bare `uicache` took 11 to 14 seconds on the iPad, did not restart SpringBoard, and left the list of apps and the Home screen's arrangement as they were. `uicache -p` no longer registers one app but rebuilds the whole list, and `-f` and `-s` are taken and ignored. `gssc` prints 227 answers where the old one printed 98; six of the old ones are now read only by name, and `gssc KEY` prints just that answer. `sbreload` and `ldrestart` were not run, since they restart SpringBoard or the services; the old `sbreload` could not work on this device anyway, since it looks for SpringBoard's launch file where the untether no longer keeps it.
+
+### Upgrade 25: less
+
+`25-less` adds less 710, the pager the device did not have: `/usr/bin/less`, with `/usr/bin/more` as a link to it, as on macOS, and in `/usr/libexec` the helpers less runs to expand file names and to open links, `lessecho` and `less-osc8-open`: 3 files and a link, 303,339 bytes. It draws through `libncursesw.6` of upgrade 6, which reads `/usr/share/terminfo`. Nothing is replaced, no chart row has it, and there is no `lesskey` program, since less 710 reads lesskey files itself. With it `zless`, `zmore`, `xzmore` and `lzless` page.
+
+It is built with `libSystem`'s regular expressions, and `configure` needed no answers.
+
+What iOS 9 needed: `padding-with-xon.diff` makes less skip, on a terminal with XON/XOFF flow control such as vt100, the padding waits the terminal's description asks for, unless they are marked as mandatory, as terminfo prescribes and ncurses' own `tputs` does. iOS 9 lets a wait of 2 to 5 ms last 54 to 98 ms, so after a search on vt100 less answered `q` only 11 to 12 seconds later; with the patch it ends as soon as `q` arrives.
+
+Its checks: `less -V`, and `checks/pipes.sh`, which passes a text with a tab, a UTF-8 `é` and no newline at its end through `less` and `more`, and as a file with `LESS=-S` and `MORE=-s`, and compares what comes out.
+
+What changes in use:
+
+- The device has no locale data, so less uses its ASCII character set whatever `LANG` says: `é` shows as `<C3><A9>`, and a UTF-8 file with more than five such bytes in its first 256 opens with "may be a binary file". `LESSCHARSET=utf-8` shows it right.
+- `more` is less in its `more` mode: on a short file it stops at `--More--(END)`, and `MORE=-e` makes it end there.
+- `F` can be left only with an interrupt, not with `^X`, since less does not use `poll()` on Darwin before 20, and `v` runs an editor the device does not have.
+- A `TERM` the old database lacks, such as `tmux-256color`, runs less as on a dumb terminal.
+
+### Upgrade 26: awk
+
+`26-awk` adds The One True Awk, release 20261106, as `/usr/bin/awk`, where macOS keeps its awk: 1 file, 225,904 bytes, linking only `libSystem`. The device had no awk, nothing else is added, and no chart row has it. Its grammar is made on the build machine by byacc 20260126, which the recipe builds there and does not ship.
+
+What iOS 9 needed:
+
+- `integer-conversions.patch` makes `printf`'s integer conversions and `srand` turn a number into a 64-bit integer first, taking the nearest one for a number beyond that range, 0 for NaN, and the two's complement of a negative number where an unsigned value is wanted; on armv7, `printf "%d"` of 1e19 printed -8446744073709551616.
+- `math-errors.patch` makes `log`, `exp` and `^` set the error themselves for results out of range and arguments out of domain, which iOS 9's maths library does not signal, so awk warns of them as it does elsewhere.
+- `ieee-arithmetic.patch` clears the flush-to-zero and default-NaN bits that iOS starts armv7 processes with, so numbers below the normal range survive arithmetic and NaN keeps its sign.
+- Its main thread has 8 MB of stack, as on macOS, where iOS gives 1008 KB; with iOS's, recursion 3,000 deep crashed.
+
+Its checks: `awk --version`, and `checks/one-liners.sh`, eleven one-liners over fields, `getline`, `printf` with 2^31 and -2^53, `OFMT` and `CONVFMT`, `sub`, `gsub` and `match`, intervals, arrays, commands, `ENVIRON`, `-v`, `srand` and `rand`, and the maths functions, using only `sh`, `mktemp`, `rm` and `cat`.
+
+What changes in use: awk works a byte at a time, as in the C locale, since the device has no locale data: `length` counts bytes, and `toupper` and `tolower` change only ASCII letters. `awk -f /dev/stdin`, and `/dev/stdin` named as a file, fail, since iOS 9 has no `/dev/stdin` or `/dev/fd`; inside a program `"/dev/stdin"` and `"-"` work. `system()`, `getline` from a command and printing to a command run `/bin/sh`. On the iPad upstream's test programs printed what they print on the build machine, apart from the cases that need a UTF-8 locale.
+
+### Licences
+
+| Upgrade             | Licence, as upstream states it                                                                                                                                            | Source                                                                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Root certificates | None stated in the tag                                                                                                                                                    | `https://github.com/apple-oss-distributions/security_certificates/archive/refs/tags/security_certificates-55349.120.10.tar.gz`                                                                                                                                                                     |
+| 2 Time zone data    | Public domain                                                                                                                                                             | `https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz`, with `tzcode2026f.tar.gz` beside it for `zic`, which runs only on the build machine                                                                                                                                                |
+| 3 zlib              | The zlib licence                                                                                                                                                          | `https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz`                                                                                                                                                                                                                            |
+| 4 OpenSSL           | Apache License 2.0                                                                                                                                                        | `https://github.com/openssl/openssl/releases/download/openssl-4.1.0/openssl-4.1.0.tar.gz`                                                                                                                                                                                                          |
+| 5 OpenSSH           | BSD licences or freer ones, with no GPL code, as its `LICENCE` says                                                                                                       | `https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p2.tar.gz`                                                                                                                                                                                                                       |
+| 6 ncurses           | An MIT-style licence                                                                                                                                                      | `https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz`                                                                                                                                                                                                                                               |
+| 7 readline          | GPL 3 or later                                                                                                                                                            | `https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz`, with `readline83-001` to `readline83-006` from `https://ftp.gnu.org/gnu/readline/readline-8.3-patches/`                                                                                                                                    |
+| 8 bash              | GPL 3 or later                                                                                                                                                            | `https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz`, with `bash53-001` to `bash53-020` from `https://ftp.gnu.org/gnu/bash/bash-5.3-patches/`                                                                                                                                                            |
+| 9 bzip2             | A BSD-style licence                                                                                                                                                       | `https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz`                                                                                                                                                                                                                                              |
+| 10 XZ Utils         | 0BSD for liblzma and the programs; GPL 2 or later for `xzdiff`, `xzgrep` and `xzmore`                                                                                     | `https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.gz`                                                                                                                                                                                                                   |
+| 11 gzip             | GPL 3 or later                                                                                                                                                            | `https://ftp.gnu.org/gnu/gzip/gzip-1.15.tar.gz`                                                                                                                                                                                                                                                    |
+| 12 tar              | GPL 3 or later                                                                                                                                                            | `https://ftp.gnu.org/gnu/tar/tar-1.35.tar.gz`                                                                                                                                                                                                                                                      |
+| 13 coreutils        | GPL 3 or later                                                                                                                                                            | `https://ftp.gnu.org/gnu/coreutils/coreutils-9.12.tar.xz`                                                                                                                                                                                                                                          |
+| 14 sed              | GPL 3 or later                                                                                                                                                            | `https://ftp.gnu.org/gnu/sed/sed-4.10.tar.gz`                                                                                                                                                                                                                                                      |
+| 15 grep             | GPL 3 or later                                                                                                                                                            | `https://ftp.gnu.org/gnu/grep/grep-3.12.tar.xz`                                                                                                                                                                                                                                                    |
+| 16 findutils        | GPL 3 or later                                                                                                                                                            | `https://ftp.gnu.org/gnu/findutils/findutils-4.11.0.tar.xz`                                                                                                                                                                                                                                        |
+| 17 diffutils        | GPL 3 or later                                                                                                                                                            | `https://ftp.gnu.org/gnu/diffutils/diffutils-3.12.tar.xz`                                                                                                                                                                                                                                          |
+| 18 debianutils      | GPL 2 or later                                                                                                                                                            | `https://deb.debian.org/debian/pool/main/d/debianutils/debianutils_5.24.tar.xz`                                                                                                                                                                                                                    |
+| 19 dpkg             | GPL 2 or later; libmd's MD5 code, the part dpkg uses, is in the public domain                                                                                             | `https://deb.debian.org/debian/pool/main/d/dpkg/dpkg_1.23.12.tar.xz` and `https://archive.hadrons.org/software/libmd/libmd-1.3.0.tar.xz`                                                                                                                                                           |
+| 20 OpenPAM          | BSD 3-clause                                                                                                                                                              | `https://github.com/apple-oss-distributions/OpenPAM/archive/refs/tags/OpenPAM-35.tar.gz`                                                                                                                                                                                                           |
+| 21 pam-modules      | Apple Public Source License 2.0 for `pam_launchd`; BSD-style licences for the rest, of which `pam_wheel` and `pam_securetty` may also be taken under the GPL              | `https://github.com/apple-oss-distributions/pam_modules/archive/refs/tags/pam_modules-217.100.6.tar.gz`, `https://github.com/apple-oss-distributions/pam_modules/archive/refs/tags/pam_modules-36.1.tar.gz` and `https://github.com/apple-oss-distributions/pam/archive/refs/tags/pam-32.1.tar.gz` |
+| 22 system-cmds      | File by file: BSD licences, the Apple Public Source License 1.0, 1.1 or 2.0 for Apple's own code, MIT's notice for `getconf`, and the public domain for `zic` and `zdump` | `https://github.com/apple-oss-distributions/system_cmds/archive/refs/tags/system_cmds-1042.120.1.tar.gz`                                                                                                                                                                                           |
+| 23 shell-cmds       | BSD 2-clause for `killall`, BSD 3-clause for the others                                                                                                                   | `https://github.com/apple-oss-distributions/shell_cmds/archive/refs/tags/shell_cmds-329.tar.gz`                                                                                                                                                                                                    |
+| 24 uikittools-ng    | BSD 3-clause and BSD 4-clause, file by file, and a notice of free use from their author for `ldrestart` and the launchd part of `sbreload`                                | `https://github.com/ProcursusTeam/uikittools-ng/archive/refs/tags/v2.1.8.tar.gz`                                                                                                                                                                                                                   |
+| 25 less             | GPL 3 or later, or the Less License, at the choice of whoever takes it                                                                                                    | `https://www.greenwoodsoftware.com/less/less-710.tar.gz`                                                                                                                                                                                                                                           |
+| 26 awk              | Lucent Technologies' permission notice, a permissive licence                                                                                                              | `https://github.com/onetrueawk/awk/archive/refs/tags/20261106.tar.gz`, and `https://invisible-island.net/archives/byacc/byacc-20260126.tgz`, which only makes the grammar on the build machine                                                                                                     |
+
+Conveying the programs under the GPL, readline, bash, the XZ scripts, gzip, tar, coreutils, sed, grep, findutils, diffutils, `run-parts`, dpkg, and less where it is taken under the GPL, needs their source offered with them; the recipes pin the exact upstream archives by SHA-256, and those archives with the recipes' patches are that source.
+
+### What the upgrades leave for later
+
+- ICU keeps time zone data 2016e, so Foundation and the apps do too. On iOS 9 the only way to change that is to replace ICU's whole data file, `icudt55l.dat`, 26.6 MB, with the device's own file with 2026f's four time zone resources put in, which this ICU was shown to load. No recipe can make it from a download, and `tzinit` points `/var/db/icu` at the stock folder at every start.
+- tz is used in its main form, without `backzone`. The rearguard form would keep the C library's daylight saving flags in line with ICU's at no cost in offsets, and `backzone` would keep the separate histories of the zones that became links.
+- Old libraries stay, although no program left on the device is known to link them once all 26 are in: readline 6.0, the old package's ncurses 5.7 in `/usr/lib`, OpenSSL 0.9.8 with its engines and `/usr/lib/ssl`, `liblzmadec`, and libpam.1 with its nine modules. So do `/usr/libexec/code` and `bigram` and the ten dangling aliases in `/usr/share/terminfo`. A later cleanup could remove them.
+- The terminal descriptions are the old set, without `tmux-256color`, `xterm-direct` and others. Once nothing reads them through ncurses 5.7, which is after upgrades 7, 8 and 19, they could be compiled again with `tic` 6.6.
+- uikittools-ng's `sbreload`, `ldrestart` and `uicache -r` were never run, since they restart SpringBoard or services, and launchd's stop request (routine 814) is not proven on 9.3.5.
+- The device has no locale data at all, so awk, sed, grep, coreutils and less work in the C locale. less shows UTF-8 only with `LESSCHARSET=utf-8`, which an `/etc/syslesskey` with an `#env` section, or the shell profile, could set.
+- There is no zstd: dpkg cannot read packages compressed with it, as 1.18.10 could not.
+- `time_t` is 32 bits on armv7 iOS, so tar, coreutils and the rest cannot handle dates after 2038-01-19 03:14:07 UTC, as before.
+- The PAM policies other than `login` keep the Linux-PAM form. With libpam.2, `sshd` has no account or session lines and `passwd` and `chkpasswd` no password lines, so OpenPAM would take those from `other`, which refuses, and `su` refuses mobile through `pam_wheel`. Nothing uses them with libpam.2 today: OpenSSH is built without PAM, and `passwd` works on the files.
+- No check covers a root password login over SSH, which the desktop app's enrolment uses; one should be tried after installing, as it was on the test iPad. A put-back that restored `sshd` but not `sshd_config` would leave port 22 without a working `sshd`, since 6.7 cannot run with the new settings and the helper goes on past a path it cannot restore.
+- diffutils lacks upstream's fixes made after 3.12 for integer overflows in `diff` and `diff3`, which matter only for huge or crafted input; they come with the next release.
+- The two test packages in dpkg's check are compressed by the build machine's Python. A Python built on another zlib, such as zlib-ng, could make other bytes and make `--check` report them.
+- Choices open to change: `killall`'s matching by the name in the argument list and its lower-case signal names, `time` counting time asleep, `ls` quoting names on a terminal and grep's status 2 for a folder, all as upstream has them, and tar's remote shell being `ssh` where upstream's is `rsh`.
 
 ### An update system, later
 
@@ -557,3 +1127,20 @@ The first upgrade and the installer, on 2026-11-29:
 - What Finch Logs recorded during each step is in `patch-log.txt` here, which git ignores. Its warnings were ones the same start shows without the upgrade, lines `securityd` writes when it is asked about an untrusted certificate, and three lines about an extension in a revocation answer.
 
 Not tested: an upgrade that fails part of the way, the put-back after a restart that leaves the device unreachable, a device where Cydia is still installed, a real touch on the button, another jailbreak, where the packages may differ and a row would read Not installed, and another model or build of iOS, where which app needs what has not been worked out.
+
+All 26 upgrades, on 2026-11-30:
+
+- Before them the installer was tried on zlib and on throwaway upgrades under `/private/var/tmp`: a setuid file, a file owned by another user, a file replaced by a link, paths taken away, deep folders, all four kinds of check, a failed check, which put the upgrade back, a check that ran past its time and was ended, a put-back refused while another upgrade needed it, and a put-back that restored everything. A settings file changed on the device made the helper refuse the whole upgrade and change nothing, and checks ran at niceness 0 under a helper at -20.
+- Each upgrade was installed on the iPad with `fleetfinch patches install NAME`, one at a time in the order of `Patches.plist`, from time zone data at 05:52 to awk at 06:21; root certificates had been installed the day before. Every check passed at install.
+- The iPad was restarted three times: after OpenSSH, with time zone data, zlib, OpenSSL and OpenSSH on trial; after bash, with ncurses, readline and bash; and after awk, with the 18 upgrades from bzip2 on, by the new `sync` and `reboot`. Each time SSH answered about 48 seconds after the command and the system volume could be written, and the helper ran the 8, 13 and 68 checks of the upgrades on trial, which all passed, and took them off trial.
+- Afterwards `fleetfinch patches check` found all 849 files and 22 links in place and all 90 checks passing, and `fleetfinch cydia check` passed.
+- Logins from this computer to the new `sshd` negotiated `mlkem768x25519-sha256`, with the old RSA host key signed as `rsa-sha2-512`. A command, an interactive login shell, a copy through `cat >` as the desktop app copies, and `scp` in both its SFTP mode and its old protocol worked. A connection opened beforehand through the old `sshd` was kept as a way back, and was not needed.
+- A root password login over SSH, the method the desktop app's enrolment uses, worked when tried by hand at 09:21, after the last restart.
+- A shell started before the bash upgrade kept answering through it, and new sessions, `sh -c` and an interactive login ran bash 5.3.20.
+- dpkg 1.23.12 installed Fleet Finch's own package over itself twice with the desktop app's commands, a dry run, `--force-confdef --force-confold -i` and `uicache`. Its scripts ran, its launch services were loaded again, and `dpkg --audit` reported nothing. `com.fleetfinch.base` then provided `bash (= 5.3.20)`, `coreutils-bin (= 9.12)`, `dpkg (= 1.23.12)`, `openssh (= 10.6p2)` and the rest.
+- The commands the desktop app runs on a device printed what they printed before the upgrades, apart from three things: the app's installed size, which now counts the upgrades it carries, the versions `com.fleetfinch.base` provides, and one progress line in which dpkg 1.23 shortens the path of the package, a line the app does not read.
+- File times survived `touch -d`, `cp -p`, `gzip -d`, `tar -x` and `mv`, and `touch -h` changed only a link's own time, on a system without the calls gnulib prefers for them. `find -P` and `-L`, `grep -r` and `-R`, and `diff -r` met a loop of symbolic links as they do on Linux, and `sort -z`, `xargs -0`, `sed -i`, `stat -f`, `du`, `df`, `id` and `date -d` in a named zone gave the expected answers.
+- The first install of time zone data made iOS report the helper for passing its 48 MB memory limit. The helper writes its record after each file it places, and every copy of the record stayed in memory until the install ended. Each file's step now frees what it used: time zone data put back and installed again peaked at 6 MB, with no report.
+- No crash report was written from the first install to the last restart.
+
+Not tested with the upgrades: `sbreload`, `ldrestart`, `halt` and `vifs`; an after-restart check that fails, since none did; and Install all upgrades in the app with all 26, which were installed from the command line.

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>diffutils</string>
+	<key>title</key>
+	<string>diffutils</string>
+	<key>version</key>
+	<string>3.12</string>
+	<key>about</key>
+	<string>GNU diffutils 3.12 in place of diffutils 2.8.1: cmp, diff, diff3 and sdiff in /usr/bin, the four programs the old package had, built without translations. diff3 and sdiff run /usr/bin/diff by its path, where the old ones took the first diff on the PATH, and as before diff -l needs /usr/bin/pr and sdiff's e command needs ed or EDITOR, which the device does not have.</string>
+	<key>source</key>
+	<string>diffutils-3.12.tar.xz, https://www.gnu.org/software/diffutils/</string>
+	<key>needs</key>
+	<array/>
+	<key>upgrades</key>
+	<array>
+		<string>diffutils</string>
+	</array>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/cmp</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>73104</integer>
+			<key>sha256</key>
+			<string>70ea7c2b5da07cc341231a3cd830a3c27b023bbdaaf3903b4d5d03ec2bf83832</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/diff</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>212704</integer>
+			<key>sha256</key>
+			<string>fa9fb2d3c975a592f36e7468a58a09e507dc23d67d48fbcbef9b4413b8a91813</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/diff3</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>73088</integer>
+			<key>sha256</key>
+			<string>606c1c60fc89b4b94ee8f628d29599d79a44173540a2ab024463b9559f67a378</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/sdiff</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>73840</integer>
+			<key>sha256</key>
+			<string>3adbb195207c4d268a02f3f0f28a0a6de936bce53db6a47b27f4fb5bec83fe7d</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array/>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/usr/bin/diff</string>
+			<key>arguments</key>
+			<array>
+				<string>--version</string>
+			</array>
+			<key>prints</key>
+			<string>(GNU diffutils) 3.12</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/usr/bin/cmp</string>
+			<key>arguments</key>
+			<array>
+				<string>/usr/bin/cmp</string>
+				<string>/usr/bin/cmp</string>
+			</array>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/compare.sh</string>
+			<key>prints</key>
+			<string>diffutils check passed</string>
+		</dict>
+	</array>
+</dict>
+</plist>

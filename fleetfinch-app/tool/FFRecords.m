@@ -306,6 +306,78 @@ BOOL FFRecordsAreSetAside(void) {
   return FFExists(FFStoredFile(FFStatusName));
 }
 
+static NSString *FFWithProvides(NSString *stanza, NSDictionary<NSString *, NSString *> *versions) {
+  NSString *prefix = @"Provides:";
+  NSMutableArray<NSString *> *lines = [NSMutableArray new];
+  for (NSString *line in [stanza componentsSeparatedByString:@"\n"]) {
+    if (![line hasPrefix:prefix]) {
+      [lines addObject:line];
+      continue;
+    }
+    NSMutableArray<NSString *> *entries = [NSMutableArray new];
+    NSCharacterSet *space = [NSCharacterSet whitespaceCharacterSet];
+    NSString *listed = [line substringFromIndex:prefix.length];
+    for (NSString *each in [listed componentsSeparatedByString:@","]) {
+      NSString *entry = [each stringByTrimmingCharactersInSet:space];
+      NSString *name = [entry componentsSeparatedByString:@" "].firstObject;
+      if (name.length > 0 && versions[name] != nil) {
+        entry = [NSString stringWithFormat:@"%@ (= %@)", name, versions[name]];
+      }
+      if (entry.length > 0) {
+        [entries addObject:entry];
+      }
+    }
+    NSString *joined = [entries componentsJoinedByString:@", "];
+    [lines addObject:[@"Provides: " stringByAppendingString:joined]];
+  }
+  return [lines componentsJoinedByString:@"\n"];
+}
+
+NSString *FFRefreshBaseVersions(NSDictionary<NSString *, NSString *> *patched) {
+  if (!FFRecordsAreSetAside()) {
+    return nil;
+  }
+  NSStringEncoding storedEncoding = NSUTF8StringEncoding;
+  NSMutableDictionary<NSString *, NSString *> *versions = [NSMutableDictionary new];
+  NSString *before = FFReadText(FFStoredFile(FFStatusName), &storedEncoding) ?: @"";
+  for (NSString *stanza in FFSplitStanzas(before)) {
+    NSString *package = FFField(stanza, FFNameField);
+    NSString *version = FFField(stanza, FFVersionField);
+    if (package != nil && version.length > 0 &&
+        [FFField(stanza, FFStateField) isEqualToString:FFInstalledState]) {
+      versions[package] = version;
+    }
+  }
+  [versions addEntriesFromDictionary:patched];
+  int lock = FFLockPackages();
+  if (lock < 0) {
+    return FFBusyProblem;
+  }
+  NSStringEncoding encoding = NSUTF8StringEncoding;
+  NSString *text = FFReadText(FFPackageFile(FFStatusName), &encoding);
+  if (text == nil) {
+    close(lock);
+    return @"dpkg's status file could not be read";
+  }
+  NSMutableArray<NSString *> *stanzas = [NSMutableArray new];
+  for (NSString *stanza in FFSplitStanzas(text)) {
+    BOOL base = [FFField(stanza, FFNameField) isEqualToString:FFBasePackage];
+    [stanzas addObject:base ? FFWithProvides(stanza, versions) : stanza];
+  }
+  NSString *fresh = FFJoinStanzas(stanzas);
+  NSString *problem = nil;
+  if (![fresh isEqualToString:text]) {
+    if (!FFWriteText(fresh, FFPackageFile(FFStatusName), encoding)) {
+      problem = @"dpkg's status file could not be written";
+    } else if (!FFPackagesCanBeRead()) {
+      FFWriteText(text, FFPackageFile(FFStatusName), encoding);
+      problem = @"dpkg could not read its records with the new versions, so they were put back";
+    }
+  }
+  close(lock);
+  return problem;
+}
+
 NSDictionary<NSString *, NSString *> *FFInstalledPackages(void) {
   NSMutableDictionary<NSString *, NSString *> *installed = [NSMutableDictionary new];
   NSStringEncoding encoding = NSUTF8StringEncoding;

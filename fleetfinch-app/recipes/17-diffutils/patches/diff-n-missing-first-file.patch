@@ -1,0 +1,14 @@
+--- a/src/diff.c
++++ b/src/diff.c
+@@ -1519,7 +1519,10 @@
+ 	}
+ 
+       /* Get the file's status unless an earlier error makes it unnecessary.  */
+-      if (! (cmp.file[1 - f].err
++      if (! ((cmp.file[1 - f].err
++	      && ! ((new_file || (f == 1 && unidirectional_new_file))
++		    && (cmp.file[1 - f].err == ENOENT
++			|| cmp.file[1 - f].err == ENOTDIR)))
+ 	     /* If openat failed as follows, fstatat would fail too.  */
+ 	     || err == ENOENT || err == ENOTDIR || err == ELOOP
+ 	     || err == EOVERFLOW || err == ENAMETOOLONG))

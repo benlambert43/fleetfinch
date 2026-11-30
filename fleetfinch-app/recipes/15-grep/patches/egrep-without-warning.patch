@@ -1,0 +1,9 @@
+--- a/src/egrep.sh
++++ b/src/egrep.sh
+@@ -1,4 +1,2 @@
+-#!@SHELL@
+-cmd=${0##*/}
+-echo "$cmd: warning: $cmd is obsolescent; using @grep@ @option@" >&2
+-exec @grep@ @option@ "$@"
++#!/bin/sh
++exec /bin/grep @option@ "$@"

@@ -1,0 +1,188 @@
+--- a/ac/ac.c
++++ b/ac/ac.c
+@@ -41,7 +41,6 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+-#include <timeconv.h>
+ #include <unistd.h>
+ #include <utmpx.h>
+ 
+--- a/arch/arch.c
++++ b/arch/arch.c
+@@ -41,7 +41,6 @@
+ #include <glob.h>
+ #include <CoreFoundation/CoreFoundation.h>
+ #include <NSSystemDirectories.h>
+-#include <sysdir.h>
+ 
+ #if defined(__x86_64__)
+ #include <System/i386/cpu_capabilities.h>
+@@ -89,11 +88,6 @@
+     {"x86_64h", CPU_TYPE_X86_64, CPU_SUBTYPE_X86_64_H},
+     {"arm", CPU_TYPE_ARM, CPU_SUBTYPE_ARM_ALL},
+     {"arm64", CPU_TYPE_ARM64, CPU_SUBTYPE_ARM64_ALL},
+-    /* rdar://65725144 ("arch -arm64" command should launch arm64e slice for 2-way fat x86_64+arm64e binaries) */
+-    /* This will modify the order if someone, for whatever reason, specifies -arch arm64 -arch x86_64 -arch arm64e */
+-    {"arm64", CPU_TYPE_ARM64, CPU_SUBTYPE_ARM64E},
+-    {"arm64e", CPU_TYPE_ARM64, CPU_SUBTYPE_ARM64E},
+-    {"arm64_32", CPU_TYPE_ARM64_32, CPU_SUBTYPE_ARM64_32_ALL},
+ };
+ 
+ /* environment SPI */
+@@ -204,7 +198,6 @@
+     size_t copied;
+     size_t count = cpu->count;
+     cpu_type_t *prefs = cpu->types;
+-    cpu_subtype_t *subprefs = cpu->subtypes;
+ 
+     if(count == 0) {
+         if(unrecognizednative32seen)
+@@ -224,7 +217,7 @@
+     /* do the equivalent of exec, rather than creating a separate process */
+     if((ret = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETEXEC)) != 0)
+         errc(1, ret, "posix_spawnattr_setflags");
+-    if((ret = posix_spawnattr_setarchpref_np(&attr, count, prefs, subprefs, &copied)) != 0)
++    if((ret = posix_spawnattr_setbinpref_np(&attr, count, prefs, &copied)) != 0)
+             errc(1, ret, "posix_spawnattr_setbinpref_np");
+ 
+ #if TARGET_OS_OSX
+@@ -414,7 +407,7 @@
+     char fpath[PATH_MAX];
+     char execpath2[PATH_MAX];
+     CFDictionaryRef plist = NULL;
+-    sysdir_search_path_enumeration_state state;
++    NSSearchPathEnumerationState state;
+     size_t count, i;
+     const char *prog = strrchr(*argv, '/');
+ 
+@@ -435,8 +428,8 @@
+             spawnIt(cpu, 0, epath, argv);
+     }
+ 
+-    state = sysdir_start_search_path_enumeration(SYSDIR_DIRECTORY_LIBRARY, SYSDIR_DOMAIN_MASK_ALL);
+-    while ((state = sysdir_get_next_search_path_enumeration(state, fpath))) {
++    state = NSStartSearchPathEnumeration(NSLibraryDirectory, NSAllDomainsMask);
++    while ((state = NSGetNextSearchPathEnumeration(state, fpath))) {
+ 
+         if (fpath[0] == '~') {
+             glob_t pglob;
+--- a/dmesg/dmesg.c
++++ b/dmesg/dmesg.c
+@@ -58,7 +58,9 @@
+ #include <stdlib.h>
+ #include <vis.h>
+ #include <sys/sysctl.h>
+-#include <libproc.h>
++#include <stdint.h>
++
++int proc_kmsgbuf(void *buffer, uint32_t buffersize);
+ 
+ static void
+ usage(void)
+--- a/iostat/iostat.c
++++ b/iostat/iostat.c
+@@ -320,7 +320,7 @@
+ 	/*
+ 	 * Get the I/O Kit communication handle.
+ 	 */
+-	IOMainPort(bootstrap_port, &masterPort);
++	IOMasterPort(bootstrap_port, &masterPort);
+ 
+ 	notifyPort = IONotificationPortCreate(masterPort);
+ 	rls = IONotificationPortGetRunLoopSource(notifyPort);
+--- a/login/login.c
++++ b/login/login.c
+@@ -100,9 +100,7 @@
+ #include <mach/mach_types.h>
+ #include <mach/task.h>
+ #include <mach/mach_init.h>
+-#include <servers/bootstrap.h>
+ 
+-#include <tzfile.h>
+ #endif /* __APPLE__ */
+ 
+ #ifdef USE_PAM
+@@ -444,15 +442,7 @@
+ 		/*
+ 		 * Load the PAM policy and set some variables
+ 		 */
+-#ifdef __APPLE__
+-		const char *pam_name = "login";	/* PAM config */
+-		if (fflag && (pwd != NULL) && (pwd->pw_uid == uid)) {
+-			pam_name = "login.term";
+-		}
+-		pam_err = pam_start(pam_name, username, &pamc, &pamh);
+-#else
+ 		pam_err = pam_start("login", username, &pamc, &pamh);
+-#endif
+ 		if (pam_err != PAM_SUCCESS) {
+ 			pam_syslog("pam_start()");
+ #ifdef USE_BSM_AUDIT
+--- a/passwd/passwd.c
++++ b/passwd/passwd.c
+@@ -27,7 +27,9 @@
+ #include <stdio.h>
+ #include <errno.h>
+ #include <pwd.h>
+-#include <libc.h>
++#include <stdlib.h>
++#include <time.h>
++#include <unistd.h>
+ #include <ctype.h>
+ #include <string.h>
+ #include "passwd.h"
+--- a/pwd_mkdb/pw_scan.c
++++ b/pwd_mkdb/pw_scan.c
+@@ -132,7 +132,7 @@
+ 	errno = 0;
+ #ifdef __APPLE__
+ 	temp = strtol(p, &ep, 10);
+-	if ((temp == LONG_MAX && errno == ERANGE) || temp > UID_MAX) {
++	if ((temp == LONG_MAX && errno == ERANGE) || temp > (long)UID_MAX) {
+ #else /* !__APPLE__ */
+ 	temp = strtoul(p, &ep, 10);
+ 	if ((temp == ULONG_MAX && errno == ERANGE) || temp > UID_MAX) {
+@@ -180,7 +180,7 @@
+ 	errno = 0;
+ #ifdef __APPLE__
+ 	temp = strtol(p, &ep, 10);
+-	if ((temp == LONG_MAX && errno == ERANGE) || temp > GID_MAX) {
++	if ((temp == LONG_MAX && errno == ERANGE) || temp > (long)GID_MAX) {
+ #else /* !__APPLE__ */
+ 	temp = strtoul(p, &ep, 10);
+ 	if ((temp == ULONG_MAX && errno == ERANGE) || temp > GID_MAX) {
+--- a/reboot/reboot.c
++++ b/reboot/reboot.c
+@@ -69,9 +69,8 @@
+ #endif
+ #include <mach/mach_port.h>		// allocate
+ #include <mach/mach.h>			// task_self, etc
+-#include <servers/bootstrap.h>	// bootstrap
+-#include <bootstrap_priv.h>
+-#include <reboot2.h>
++
++void *reboot2(uint64_t flags);
+ #endif
+ 
+ static void usage(void);
+@@ -316,7 +315,7 @@
+ 
+ #ifdef __APPLE__
+ 	// launchd(8) handles reboot.  This call returns NULL on success.
+-	exit(reboot3(howto) == 0 ? EXIT_SUCCESS : EXIT_FAILURE);
++	exit(reboot2(howto) == NULL ? EXIT_SUCCESS : EXIT_FAILURE);
+ #else /* !__APPLE__ */
+ 	reboot(howto);
+ 	/* FALLTHROUGH */
+--- a/vipw/pw_util.c
++++ b/vipw/pw_util.c
+@@ -257,7 +257,7 @@
+ 		errno = ENAMETOOLONG;
+ 		return (-1);
+ 	}
+-	if ((tfd = mkostemp(tempname, 0)) == -1)
++	if ((tfd = mkstemp(tempname)) == -1)
+ 		return (-1);
+ 	if (mfd != -1) {
+ 		while ((nr = read(mfd, buf, sizeof(buf))) > 0)

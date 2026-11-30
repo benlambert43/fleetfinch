@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>tar</string>
+	<key>title</key>
+	<string>tar</string>
+	<key>version</key>
+	<string>1.35</string>
+	<key>about</key>
+	<string>GNU tar 1.35 in place of tar 1.29: tar in /bin, where the link /usr/bin/tar still points, and rmt in /usr/libexec. It runs gzip, bzip2, xz and lzma from the PATH as before, and reaches an archive on another host through /usr/bin/ssh instead of /usr/bin/rsh, which the device does not have.</string>
+	<key>source</key>
+	<string>tar-1.35.tar.gz, https://www.gnu.org/software/tar/</string>
+	<key>needs</key>
+	<array/>
+	<key>upgrades</key>
+	<array>
+		<string>tar</string>
+	</array>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/bin/tar</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>410896</integer>
+			<key>sha256</key>
+			<string>bbaeccca0399b47a7abf7adff8e4461dee2a22b25257bcc5e7d5fb96ca986476</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/libexec/rmt</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>72352</integer>
+			<key>sha256</key>
+			<string>e575ca249cf501b878652f0897a8c2740b794c904cf9c90d1b0b6abbcf169a57</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array/>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/bin/tar</string>
+			<key>arguments</key>
+			<array>
+				<string>--version</string>
+			</array>
+			<key>prints</key>
+			<string>tar (GNU tar) 1.35</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/usr/libexec/rmt</string>
+			<key>arguments</key>
+			<array>
+				<string>--version</string>
+			</array>
+			<key>prints</key>
+			<string>rmt (GNU tar) 1.35</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/round-trip.sh</string>
+			<key>prints</key>
+			<string>tar round trip passed</string>
+		</dict>
+	</array>
+</dict>
+</plist>

@@ -1,0 +1,10 @@
+--- a/src/diff3.c
++++ b/src/diff3.c
+@@ -273,6 +273,7 @@
+ 	break;
+       case 'X':
+ 	overlap_only = true;
++	flagging = true;
+ 	incompat |= 1 << OPTION_X;
+ 	break;
+       case 'E':

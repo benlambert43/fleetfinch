@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>id</key>
+	<string>less</string>
+	<key>title</key>
+	<string>less</string>
+	<key>version</key>
+	<string>710</string>
+	<key>about</key>
+	<string>less 710, the pager the device did not have, so that zless, zmore, xzmore and lzless can page: less in /usr/bin, with more beside it as a link to less, as on macOS, and in /usr/libexec the helpers lessecho and less-osc8-open, which less runs to expand file names and to open links. It draws through the ncursesw of the ncurses upgrade, which reads the terminal descriptions in /usr/share/terminfo. One change to it: on a terminal with XON/XOFF flow control, such as vt100, it skips the padding waits that the terminal's description asks for, as ncurses itself does, since iOS 9 lets each wait of a few milliseconds run to between 50 and 100 milliseconds. Nothing on the device is replaced, and there is no lesskey program, since less 710 reads lesskey files itself.</string>
+	<key>source</key>
+	<string>less-710.tar.gz, https://www.greenwoodsoftware.com/less/</string>
+	<key>needs</key>
+	<array>
+		<string>ncurses</string>
+	</array>
+	<key>upgrades</key>
+	<array/>
+	<key>files</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/less</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>251120</integer>
+			<key>sha256</key>
+			<string>bbebcdc0ea4f7a63c32659f52b5cd077630c663455586c1fc8b8f7048aaa060a</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/libexec/less-osc8-open</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>1067</integer>
+			<key>sha256</key>
+			<string>67597ae3d23d064662c8ea5c8df469cc21f65dabe4832daf2e7fa92c05e6d062</string>
+		</dict>
+		<dict>
+			<key>path</key>
+			<string>/usr/libexec/lessecho</string>
+			<key>mode</key>
+			<string>0755</string>
+			<key>size</key>
+			<integer>51152</integer>
+			<key>sha256</key>
+			<string>b1e322fc1dcb392d8b55befa20de864356457e6fbb63937f3c3f8c6b1aef902e</string>
+		</dict>
+	</array>
+	<key>links</key>
+	<array>
+		<dict>
+			<key>path</key>
+			<string>/usr/bin/more</string>
+			<key>target</key>
+			<string>less</string>
+		</dict>
+	</array>
+	<key>checks</key>
+	<array>
+		<dict>
+			<key>kind</key>
+			<string>runs</string>
+			<key>program</key>
+			<string>/usr/bin/less</string>
+			<key>arguments</key>
+			<array>
+				<string>-V</string>
+			</array>
+			<key>prints</key>
+			<string>less 710</string>
+			<key>status</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>kind</key>
+			<string>script</string>
+			<key>path</key>
+			<string>checks/pipes.sh</string>
+			<key>prints</key>
+			<string>less pipes passed</string>
+		</dict>
+	</array>
+</dict>
+</plist>
