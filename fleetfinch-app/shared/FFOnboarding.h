@@ -8,6 +8,8 @@ extern NSString *const FFStepRunning;
 extern NSString *const FFStepDone;
 extern NSString *const FFStepFailed;
 extern NSString *const FFStepRestart;
+extern NSString *const FFOnboardedPackage;
+extern NSString *const FFOnboardedVersion;
 
 NSDictionary *FFReadOnboarding(void);
 NSArray<NSDictionary *> *FFOnboardingSteps(NSDictionary *record);

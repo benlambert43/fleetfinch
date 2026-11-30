@@ -14,6 +14,7 @@ NSString *const FFListCydia = @"cydia";
 NSString *const FFStateFolder = @"/private/var/FleetFinch";
 NSString *const FFRemovedFolder = @"/private/var/FleetFinch/Removed";
 NSString *const FFBatchFolder = @"/private/var/FleetFinch/Batches";
+NSString *const FFRemovedRecordPath = @"/private/var/FleetFinch/removed.plist";
 NSString *const FFJournalPath = @"/private/var/FleetFinch/cleanup.plist";
 NSString *const FFProgressPath = @"/private/var/FleetFinch/progress.plist";
 NSString *const FFLogPath = @"/private/var/FleetFinch/cleanup.log";
@@ -23,6 +24,7 @@ NSString *const FFVerbRemove = @"remove";
 NSString *const FFVerbRestore = @"restore";
 
 static const uint64_t FFBlockBytes = 512;
+static const CFAbsoluteTime FFRecordFreshFor = 0.5;
 
 @implementation FFCleanupGroup
 
@@ -171,13 +173,48 @@ NSString *FFKeptPath(NSString *path) {
   return [FFRemovedFolder stringByAppendingString:path];
 }
 
+NSDictionary<NSString *, NSNumber *> *FFReadRemoved(void) {
+  static NSDictionary<NSString *, NSNumber *> *record;
+  static struct timespec changed;
+  static off_t length;
+  static CFAbsoluteTime looked;
+  static NSObject *guard;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    guard = [NSObject new];
+  });
+  @synchronized(guard) {
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (record != nil && now >= looked && now - looked < FFRecordFreshFor) {
+      return record;
+    }
+    looked = now;
+    struct stat info;
+    if (stat(FFRemovedRecordPath.fileSystemRepresentation, &info) != 0) {
+      record = @{};
+      length = -1;
+      return record;
+    }
+    if (record == nil || info.st_size != length || info.st_mtimespec.tv_sec != changed.tv_sec ||
+        info.st_mtimespec.tv_nsec != changed.tv_nsec) {
+      NSDictionary *read = [NSDictionary dictionaryWithContentsOfFile:FFRemovedRecordPath];
+      record = [read isKindOfClass:[NSDictionary class]] ? read : @{};
+      changed = info.st_mtimespec;
+      length = info.st_size;
+    }
+    return record;
+  }
+}
+
 FFItemState FFStateOfPath(NSString *path) {
   struct stat info;
   if (lstat(path.fileSystemRepresentation, &info) == 0) {
     return FFItemPresent;
   }
-  return lstat(FFKeptPath(path).fileSystemRepresentation, &info) == 0 ? FFItemRemoved
-                                                                       : FFItemAbsent;
+  if (lstat(FFKeptPath(path).fileSystemRepresentation, &info) == 0) {
+    return FFItemRemoved;
+  }
+  return FFReadRemoved()[path] != nil ? FFItemRemoved : FFItemAbsent;
 }
 
 uint64_t FFSpaceTaken(NSString *path, NSUInteger *entries, uint64_t *length) {
@@ -204,6 +241,16 @@ uint64_t FFSpaceTaken(NSString *path, NSUInteger *entries, uint64_t *length) {
   return space;
 }
 
+uint64_t FFSizeOfRemoved(NSString *path) {
+  NSString *kept = FFKeptPath(path);
+  struct stat info;
+  if (lstat(kept.fileSystemRepresentation, &info) == 0) {
+    return FFSpaceTaken(kept, NULL, NULL);
+  }
+  NSNumber *recorded = FFReadRemoved()[path];
+  return [recorded isKindOfClass:[NSNumber class]] ? recorded.unsignedLongLongValue : 0;
+}
+
 FFCleanupCount *FFCountGroup(FFCleanupGroup *group, BOOL measure) {
   FFCleanupCount *count = [FFCleanupCount new];
   for (NSString *path in group.paths) {
@@ -214,7 +261,7 @@ FFCleanupCount *FFCountGroup(FFCleanupGroup *group, BOOL measure) {
         break;
       case FFItemRemoved:
         count.removed += 1;
-        count.removedBytes += measure ? FFSpaceTaken(FFKeptPath(path), NULL, NULL) : 0;
+        count.removedBytes += measure ? FFSizeOfRemoved(path) : 0;
         break;
       case FFItemAbsent:
         count.absent += 1;

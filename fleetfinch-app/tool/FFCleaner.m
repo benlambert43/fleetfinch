@@ -11,7 +11,6 @@
 #import <sys/wait.h>
 #import <unistd.h>
 
-#import "FFArrangement.h"
 #import "FFCleanup.h"
 #import "FFCopy.h"
 #import "FFHealth.h"
@@ -36,6 +35,7 @@ static NSString *const FFLaunchControl = @"/bin/launchctl";
 static NSString *const FFIconTool = @"/usr/bin/uicache";
 static NSString *const FFMountTool = @"/sbin/mount";
 static NSString *const FFLockPath = @"/private/var/FleetFinch/lock";
+static NSString *const FFOldArrangementPath = @"/private/var/FleetFinch/arrangement.plist";
 static NSString *const FFSystemServices = @"/System/Library/LaunchDaemons";
 static NSString *const FFAddedServices = @"/Library/LaunchDaemons";
 static NSString *const FFAppsFolder = @"/Applications";
@@ -571,10 +571,9 @@ static NSArray<NSString *> *FFOrphanServices(void) {
           arguments.count > 0) {
         program = arguments[0];
       }
-      struct stat info;
       if ([program isKindOfClass:[NSString class]] && [program hasPrefix:@"/"] &&
           access(program.fileSystemRepresentation, F_OK) != 0 &&
-          lstat(FFKeptPath(program).fileSystemRepresentation, &info) == 0) {
+          FFStateOfPath(program) == FFItemRemoved) {
         [orphans addObject:[NSString stringWithFormat:@"%@ (%@)", file, program]];
       }
     }
@@ -599,33 +598,6 @@ static int FFRefuseReadOnly(NSString *verb) {
   FFSay(@"%@", FFReadOnlyProblem);
   FFFinish(verb, FFReadOnlyProblem, @[ FFReadOnlyProblem ]);
   return 1;
-}
-
-static BOOL FFHasIcon(NSString *path) {
-  return [path.pathExtension isEqualToString:@"app"] &&
-         [path.stringByDeletingLastPathComponent isEqualToString:FFAppsFolder];
-}
-
-static BOOL FFAppsAreWhole(void) {
-  NSString *unknown = nil;
-  for (NSString *path in FFSelect(FFListStock, @[], &unknown)) {
-    if (FFHasIcon(path) && FFStateOfPath(path) == FFItemRemoved) {
-      return NO;
-    }
-  }
-  return YES;
-}
-
-static NSArray<NSString *> *FFAppIdentifiers(NSArray<NSString *> *paths) {
-  NSMutableArray<NSString *> *identifiers = [NSMutableArray new];
-  for (NSString *path in paths) {
-    NSString *file = [path stringByAppendingPathComponent:@"Info.plist"];
-    NSString *identifier = [NSDictionary dictionaryWithContentsOfFile:file][@"CFBundleIdentifier"];
-    if ([identifier isKindOfClass:[NSString class]]) {
-      [identifiers addObject:identifier];
-    }
-  }
-  return identifiers;
 }
 
 static NSString *FFRemoveFromList(NSString *list, NSArray<NSString *> *words,
@@ -654,18 +626,8 @@ static NSString *FFRemoveFromList(NSString *list, NSArray<NSString *> *words,
   uint64_t freed = 0;
   NSUInteger removed = 0;
   BOOL apps = NO;
-  BOOL leaving = NO;
-  for (NSString *path in paths) {
-    leaving = leaving || FFHasIcon(path);
-  }
   FFSay(@"Removing %@ as batch %@. Before: %@.", FFThings(paths.count), identifier,
         FFReachSentence(reach));
-  if (leaving && FFAppsAreWhole()) {
-    FFSay(@"%@", FFSaveArrangement()
-                   ? @"The Home screen's arrangement was saved, to be put back with the apps."
-                   : @"The Home screen's arrangement could not be read, so it will not be put "
-                     @"back with the apps.");
-  }
   NSMutableDictionary *batch = [@{
     @"id" : identifier,
     @"at" : started,
@@ -778,7 +740,6 @@ static NSUInteger FFRestorePaths(NSArray<NSString *> *wanted, NSString *why,
   NSDate *last = nil;
   NSUInteger restored = 0;
   BOOL apps = NO;
-  NSMutableArray<NSString *> *returned = [NSMutableArray new];
   FFSay(@"Putting %@ back, %@.", FFThings(paths.count), why);
   NSMutableArray<NSString *> *waiting = paths;
   NSUInteger before = NSNotFound;
@@ -796,9 +757,6 @@ static NSUInteger FFRestorePaths(NSArray<NSString *> *wanted, NSString *why,
         } else {
           restored += 1;
           apps = apps || FFTouchesApps(path);
-          if (FFHasIcon(path)) {
-            [returned addObject:path];
-          }
           FFSay(@"Put back %@", path);
         }
       }
@@ -811,57 +769,8 @@ static NSUInteger FFRestorePaths(NSArray<NSString *> *wanted, NSString *why,
   if (apps) {
     FFRebuildApps();
   }
-  if (returned.count > 0 && FFAppsAreWhole()) {
-    if (!FFHasSavedArrangement()) {
-      FFSay(@"No arrangement of the Home screen had been saved, so the apps are where iOS put "
-            @"them.");
-    } else if (FFRestoreArrangement(FFAppIdentifiers(returned))) {
-      FFSay(@"The Home screen's arrangement was put back.");
-    } else {
-      FFSay(@"The Home screen's arrangement could not be put back; the apps are where iOS put "
-            @"them.");
-    }
-  }
   FFMarkRestored(FFJournal(), why);
   return restored;
-}
-
-static NSArray<NSString *> *FFEverythingRemoved(NSString *list) {
-  NSMutableOrderedSet<NSString *> *paths = [NSMutableOrderedSet new];
-  NSArray *batches = FFReadJournal()[@"batches"];
-  for (NSDictionary *batch in [batches reverseObjectEnumerator]) {
-    if (FFBatchIsOf(batch, list)) {
-      [paths addObjectsFromArray:[FFBatchPaths(batch[@"id"]) reverseObjectEnumerator].allObjects];
-    }
-  }
-  NSString *unknown = nil;
-  [paths addObjectsFromArray:[FFSelect(list, @[], &unknown) reverseObjectEnumerator].allObjects];
-  return paths.array;
-}
-
-static int FFRestore(NSArray<NSString *> *words) {
-  FFWorkingList = FFListStock;
-  if (!FFMakeSystemVolumeWritable()) {
-    return FFRefuseReadOnly(FFVerbRestore);
-  }
-  NSString *unknown = nil;
-  NSArray<NSString *> *chosen = words.count > 0 ? FFSelect(FFListStock, words, &unknown) : nil;
-  if (words.count > 0 && chosen == nil) {
-    return FFFailUnknown(unknown);
-  }
-  NSSet<NSString *> *asked = chosen == nil ? nil : [NSSet setWithArray:chosen];
-  NSMutableArray<NSString *> *wanted = [NSMutableArray new];
-  for (NSString *path in FFEverythingRemoved(FFListStock)) {
-    if (asked == nil || [asked containsObject:path]) {
-      [wanted addObject:path];
-    }
-  }
-  NSMutableArray<NSString *> *problems = [NSMutableArray new];
-  NSUInteger restored = FFRestorePaths(wanted, @"as asked", problems);
-  NSString *result = [NSString stringWithFormat:@"Put %@ back.", FFThings(restored)];
-  FFSay(@"%@ Now: %@.", result, FFReachSentence(FFReach()));
-  FFFinish(FFVerbRestore, result, problems);
-  return problems.count > 0 ? 1 : 0;
 }
 
 static void FFPrintStatus(NSString *list, BOOL each, NSArray<NSString *> *words) {
@@ -878,19 +787,18 @@ static void FFPrintStatus(NSString *list, BOOL each, NSArray<NSString *> *words)
            FFFormatBytes(count.removedBytes).UTF8String, (unsigned long)count.absent);
     for (NSString *path in each ? group.paths : @[]) {
       FFItemState state = FFStateOfPath(path);
-      NSString *where = state == FFItemRemoved ? FFKeptPath(path) : path;
+      uint64_t bytes = state == FFItemRemoved ? FFSizeOfRemoved(path)
+                                              : FFSpaceTaken(path, NULL, NULL);
       printf("  %s\t%s\t%s\n",
              state == FFItemPresent ? "installed" : (state == FFItemRemoved ? "removed" : "absent"),
-             state == FFItemAbsent ? "" : FFFormatBytes(FFSpaceTaken(where, NULL, NULL)).UTF8String,
-             path.UTF8String);
+             state == FFItemAbsent ? "" : FFFormatBytes(bytes).UTF8String, path.UTF8String);
     }
   }
   printf("In all: installed %lu (%s), removed %lu (%s), not on this device %lu\n",
          (unsigned long)total.present, FFFormatBytes(total.presentBytes).UTF8String,
          (unsigned long)total.removed, FFFormatBytes(total.removedBytes).UTF8String,
          (unsigned long)total.absent);
-  printf("Free on the system volume: %s. Free where the copies are kept: %s.\n",
-         FFFormatBytes(FFRoomAt(@"/")).UTF8String, FFFormatBytes(FFRoomAt(FFStateFolder)).UTF8String);
+  printf("Free on the system volume: %s.\n", FFFormatBytes(FFRoomAt(@"/")).UTF8String);
   for (NSDictionary *batch in FFReadJournal()[@"batches"]) {
     if (!FFBatchIsOf(batch, list)) {
       continue;
@@ -898,7 +806,9 @@ static void FFPrintStatus(NSString *list, BOOL each, NSArray<NSString *> *words)
     NSString *state = batch[@"restored"] != nil
       ? [NSString stringWithFormat:@"put back %@ %@", FFFormatDay(batch[@"restored"]),
                                    batch[@"why"] ?: @""]
-      : (batch[@"survived"] != nil ? @"through a restart" : @"not yet through a restart");
+      : (batch[@"permanent"] != nil
+           ? @"through a restart and permanent"
+           : (batch[@"survived"] != nil ? @"through a restart" : @"not yet through a restart"));
     printf("Batch %s: %s, %s, %s, %s\n", [batch[@"id"] description].UTF8String,
            FFFormatDay(batch[@"at"]).UTF8String,
            FFThings([batch[@"items"] unsignedIntegerValue]).UTF8String,
@@ -1061,30 +971,6 @@ int FFRemoveCydia(void) {
   return problems.count > 0 ? 1 : 0;
 }
 
-static int FFRestoreCydia(void) {
-  FFWorkingList = FFListCydia;
-  if (!FFMakeSystemVolumeWritable()) {
-    return FFRefuseReadOnly(FFVerbRestore);
-  }
-  NSMutableArray<NSString *> *problems = [NSMutableArray new];
-  NSUInteger returned = 0;
-  NSString *problem = FFReturnRecords(&returned);
-  if (problem != nil) {
-    NSString *why = [NSString stringWithFormat:@"Nothing was put back: %@.", problem];
-    FFSay(@"%@", why);
-    FFFinish(FFVerbRestore, why, @[ why ]);
-    return 1;
-  }
-  NSUInteger restored = FFRestorePaths(FFEverythingRemoved(FFListCydia), @"as asked", problems);
-  FFSettleCydia();
-  NSString *result =
-    [NSString stringWithFormat:@"Put %@ back, and dpkg's records of %lu packages.",
-                               FFThings(restored), (unsigned long)returned];
-  FFSay(@"%@ Now: %@.", result, FFReachSentence(FFReach()));
-  FFFinish(FFVerbRestore, result, problems);
-  return problems.count > 0 ? 1 : 0;
-}
-
 static void FFHandleRequests(void) {
   NSFileManager *manager = [NSFileManager defaultManager];
   for (NSString *name in [manager contentsOfDirectoryAtPath:FFRequestFolder error:NULL]) {
@@ -1108,13 +994,9 @@ static void FFHandleRequests(void) {
       } else if ([request[FFListKey] isEqual:FFListPatches]) {
         if ([verb isEqual:FFVerbInstall]) {
           FFInstallPatches(words);
-        } else if ([verb isEqual:FFVerbUndo]) {
-          FFUndoPatches(words);
         }
       } else if ([verb isEqual:FFVerbRemove]) {
         cydia ? FFRemoveCydia() : FFRemove(words);
-      } else if ([verb isEqual:FFVerbRestore]) {
-        cydia ? FFRestoreCydia() : FFRestore(words);
       }
     }
   }
@@ -1125,6 +1007,75 @@ static void FFWait(unsigned seconds) {
     sleep(FFQueueEvery);
     FFHandleRequests();
   }
+}
+
+static BOOL FFWriteRemoved(NSDictionary *sizes) {
+  return [sizes writeToFile:FFRemovedRecordPath atomically:YES] &&
+         chmod(FFRemovedRecordPath.fileSystemRepresentation, 0644) == 0;
+}
+
+static void FFMakePermanent(void) {
+  NSFileManager *manager = [NSFileManager defaultManager];
+  NSMutableDictionary *journal = FFJournal();
+  NSMutableDictionary<NSString *, NSNumber *> *sizes = [FFReadRemoved() mutableCopy];
+  BOOL changed = NO;
+  for (NSMutableDictionary *batch in journal[@"batches"]) {
+    if (batch[@"survived"] == nil || batch[@"restored"] != nil || batch[@"permanent"] != nil) {
+      continue;
+    }
+    NSMutableArray<NSString *> *copies = [NSMutableArray new];
+    uint64_t bytes = 0;
+    for (NSString *path in FFBatchPaths(batch[@"id"])) {
+      @autoreleasepool {
+        NSString *kept = FFKeptPath(path);
+        struct stat info;
+        if ([path rangeOfString:@"/../"].location == NSNotFound && ![path hasSuffix:@"/.."] &&
+            lstat(path.fileSystemRepresentation, &info) != 0 &&
+            lstat(kept.fileSystemRepresentation, &info) == 0) {
+          uint64_t space = FFSpaceTaken(kept, NULL, NULL);
+          sizes[path] = @(space);
+          bytes += space;
+          [copies addObject:kept];
+        }
+      }
+    }
+    if (!FFWriteRemoved(sizes)) {
+      FFSay(@"The record of what is removed for good could not be written, so the copies of "
+            @"batch %@ are still kept.",
+            batch[@"id"]);
+      continue;
+    }
+    NSUInteger left = 0;
+    for (NSString *kept in copies) {
+      @autoreleasepool {
+        if ([manager removeItemAtPath:kept error:NULL]) {
+          FFPruneEmptyFolders(kept.stringByDeletingLastPathComponent, FFRemovedFolder);
+        } else {
+          left += 1;
+        }
+      }
+    }
+    if (left > 0) {
+      FFSay(@"%@ of batch %@ could not be deleted, so the batch is not marked as permanent.",
+            left == 1 ? @"1 kept copy" : [NSString stringWithFormat:@"%lu kept copies",
+                                                                    (unsigned long)left],
+            batch[@"id"]);
+      continue;
+    }
+    batch[@"permanent"] = [NSDate date];
+    changed = YES;
+    FFSay(@"Batch %@ is permanent: it has been through a restart, so the copies kept of %@ "
+          @"(%@) were deleted.",
+          batch[@"id"], FFThings(copies.count), FFFormatBytes(bytes));
+  }
+  if (changed) {
+    FFWriteJournal(journal);
+    rmdir(FFRemovedFolder.fileSystemRepresentation);
+  }
+  unlink(FFOldArrangementPath.fileSystemRepresentation);
+  FFMakePatchesPermanent();
+  FFMarkOnboarded();
+  notify_post(FFCleanupChanged.UTF8String);
 }
 
 static void FFAfterRestart(void) {
@@ -1162,7 +1113,7 @@ static void FFAfterRestart(void) {
               FFPatchTrialNames(), FFReachSentence(now));
         FFMarkPatchesSurvived();
       }
-      notify_post(FFCleanupChanged.UTF8String);
+      FFMakePermanent();
       return;
     }
     FFWait(FFTrialEvery);
@@ -1252,6 +1203,7 @@ int FFServe(void) {
   IOPMAssertionCreateWithName(CFSTR("NoIdleSleepAssertion"), FFAssertionOn,
                               CFSTR("com.fleetfinch.app.cleanup"), &awake);
   FFSettleUnfinishedPatches();
+  FFMakePermanent();
   BOOL onboarding = FFResumeOnboarding();
   FFHandleRequests();
   FFAfterRestart();
@@ -1285,14 +1237,10 @@ int FFHandOver(NSString *list, NSString *verb, NSArray<NSString *> *words, int (
   return result;
 }
 
-static int FFDo(NSString *list, NSString *verb, NSArray<NSString *> *words) {
-  BOOL removing = [verb isEqualToString:FFVerbRemove];
+static int FFDo(NSString *list, NSArray<NSString *> *words) {
   BOOL cydia = [list isEqualToString:FFListCydia];
-  return FFHandOver(list, verb, words, ^int {
-    if (cydia) {
-      return removing ? FFRemoveCydia() : FFRestoreCydia();
-    }
-    return removing ? FFRemove(words) : FFRestore(words);
+  return FFHandOver(list, FFVerbRemove, words, ^int {
+    return cydia ? FFRemoveCydia() : FFRemove(words);
   });
 }
 
@@ -1307,8 +1255,7 @@ int FFCleanupCommand(NSArray<NSString *> *arguments) {
   if ([verb isEqualToString:@"check"]) {
     return FFCheck();
   }
-  BOOL removing = [verb isEqualToString:FFVerbRemove];
-  if (!removing && ![verb isEqualToString:FFVerbRestore]) {
+  if (![verb isEqualToString:FFVerbRemove]) {
     return FFFail([NSString stringWithFormat:@"cleanup does not know how to %@", verb]);
   }
   if (getuid() != 0) {
@@ -1318,7 +1265,7 @@ int FFCleanupCommand(NSArray<NSString *> *arguments) {
   if (words.count > 0 && FFSelect(FFListStock, words, &unknown) == nil) {
     return FFFailUnknown(unknown);
   }
-  return FFDo(FFListStock, verb, words);
+  return FFDo(FFListStock, words);
 }
 
 static void FFPrintCydiaStatus(void) {
@@ -1417,14 +1364,14 @@ int FFCydiaCommand(NSArray<NSString *> *arguments) {
   if ([verb isEqualToString:@"check"]) {
     return FFCheckCydia();
   }
-  if (![verb isEqualToString:FFVerbRemove] && ![verb isEqualToString:FFVerbRestore]) {
+  if (![verb isEqualToString:FFVerbRemove]) {
     return FFFail([NSString stringWithFormat:@"cydia does not know how to %@", verb]);
   }
   if (words.count > 0) {
-    return FFFail(@"Cydia is removed or put back as a whole, not in parts");
+    return FFFail(@"Cydia is removed as a whole, not in parts");
   }
   if (getuid() != 0) {
     return FFFail([NSString stringWithFormat:@"only root may %@ Cydia", verb]);
   }
-  return FFDo(FFListCydia, verb, @[]);
+  return FFDo(FFListCydia, @[]);
 }

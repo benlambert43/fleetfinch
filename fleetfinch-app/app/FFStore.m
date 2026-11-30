@@ -119,7 +119,11 @@ static FFItemState FFLook(NSString *path, NSUInteger *weight) {
   *weight = 0;
   if (lstat(path.fileSystemRepresentation, &info) != 0) {
     if (lstat(FFKeptPath(path).fileSystemRepresentation, &info) != 0) {
-      return FFItemAbsent;
+      if (FFReadRemoved()[path] == nil) {
+        return FFItemAbsent;
+      }
+      *weight = 1;
+      return FFItemRemoved;
     }
     state = FFItemRemoved;
   }
@@ -540,6 +544,28 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   return pending;
 }
 
+- (BOOL)hasRead {
+  return _groups != nil && _patches != nil;
+}
+
+- (BOOL)isOnboarded {
+  FFListStatus *stock = [self statusOfList:FFListStock];
+  FFListStatus *cydia = [self statusOfList:FFListCydia];
+  if (![self hasRead] || stock == nil || cydia == nil) {
+    return NO;
+  }
+  if (stock.total.present > 0 || cydia.total.present > 0 || [self pendingPatches].count > 0 ||
+      [self listAwaitsRestart:FFListStock] || [self listAwaitsRestart:FFListCydia]) {
+    return NO;
+  }
+  for (FFPatch *patch in _patches) {
+    if ([self patchAwaitsRestart:patch]) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
 - (void)refresh {
   if (_checking) {
     _again = YES;
@@ -684,8 +710,8 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
           continue;
         }
         @autoreleasepool {
-          NSString *place = state == FFItemRemoved ? FFKeptPath(path) : path;
-          found[path] = @(FFSpaceTaken(place, NULL, NULL));
+          found[path] = @(state == FFItemRemoved ? FFSizeOfRemoved(path)
+                                                 : FFSpaceTaken(path, NULL, NULL));
         }
         if (FFNow() - told >= FFReportEvery) {
           send(found, NO);

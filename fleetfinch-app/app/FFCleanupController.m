@@ -12,7 +12,8 @@ static NSString *FFThings(NSUInteger count) {
 }
 
 static BOOL FFIsOurs(NSDictionary *record) {
-  return ![record[@"list"] isEqual:FFListCydia];
+  id list = record[@"list"];
+  return list == nil || [list isEqual:FFListStock];
 }
 
 NSString *FFCleanupSummary(void) {
@@ -183,7 +184,7 @@ NSString *FFCleanupSummary(void) {
   if ([store listAwaitsRestart:FFListStock]) {
     [said addObject:@"The newest removals have not been through a restart. If the device "
                     @"cannot be reached after its next restart, they are put back by "
-                    @"themselves."];
+                    @"themselves. If it can, they are permanent."];
   }
   return said.count > 0 ? [said componentsJoinedByString:@"\n\n"] : nil;
 }
@@ -194,8 +195,9 @@ NSString *FFCleanupSummary(void) {
   FFCleanupCount *total = [self status].total;
   BOOL idle = ![self working];
   if (idle && total.present > 0) {
-    NSString *message = [NSString stringWithFormat:@"%@ will be copied to the data volume and "
-                                                   @"deleted from the system volume.",
+    NSString *message = [NSString stringWithFormat:@"%@ will be deleted from the system "
+                                                   @"volume. Once the device has restarted and "
+                                                   @"been checked, this cannot be undone.",
                                                    FFThings(total.present)];
     NSString *caution = [self caution];
     if (caution != nil) {
@@ -205,15 +207,6 @@ NSString *FFCleanupSummary(void) {
                                destructive:YES
                                     action:^{
                                       [weak ask:FFVerbRemove title:@"Remove" message:message];
-                                    }]];
-  }
-  if (idle && total.removed > 0) {
-    NSString *message = [NSString stringWithFormat:@"%@ will be copied back to where they were.",
-                                                   FFThings(total.removed)];
-    [rows addObject:[FFRow buttonWithTitle:@"Put Everything Back"
-                               destructive:NO
-                                    action:^{
-                                      [weak ask:FFVerbRestore title:@"Put Back" message:message];
                                     }]];
   }
   if (rows.count == 0) {

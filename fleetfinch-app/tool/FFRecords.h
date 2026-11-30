@@ -8,3 +8,5 @@ NSString *FFSetRecordsAside(NSArray<NSString *> *names, NSArray<NSString *> *pre
                             NSArray<NSString *> *provided, NSString *version, NSUInteger *count);
 NSString *FFReturnRecords(NSUInteger *count);
 NSString *FFRefreshBaseVersions(NSDictionary<NSString *, NSString *> *patched);
+BOOL FFBaseProvides(NSString *name);
+NSString *FFProvideOnBase(NSString *name, NSString *version);

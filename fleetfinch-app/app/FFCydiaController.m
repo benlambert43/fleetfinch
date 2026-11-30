@@ -116,7 +116,7 @@ NSString *FFCydiaSummary(void) {
   NSString *removed = [self amount:total.removed bytes:total.removedBytes measured:status.measured];
   NSString *present = [self amount:total.present bytes:total.presentBytes measured:status.measured];
   [rows addObject:[FFRow rowWithTitle:@"Cydia" detail:FFStateOfCydia(status)]];
-  [rows addObject:[FFRow rowWithTitle:@"Copies kept" detail:status != nil ? removed : @"Checking"]];
+  [rows addObject:[FFRow rowWithTitle:@"Removed" detail:status != nil ? removed : @"Checking"]];
   [rows addObject:[FFRow rowWithTitle:@"Still installed"
                                detail:status != nil ? present : @"Checking"]];
   if ([progress[@"running"] boolValue] && !FFIsOurs(progress)) {
@@ -197,7 +197,8 @@ NSString *FFCydiaSummary(void) {
   }
   if ([store listAwaitsRestart:FFListCydia]) {
     [said addObject:@"Cydia's removal has not been through a restart. If the device cannot be "
-                    @"reached after its next restart, Cydia is put back by itself."];
+                    @"reached after its next restart, Cydia is put back by itself. If it can, "
+                    @"the removal is permanent."];
   }
   return said.count > 0 ? [said componentsJoinedByString:@"\n\n"] : nil;
 }
@@ -208,8 +209,8 @@ NSString *FFCydiaSummary(void) {
   FFCleanupCount *total = [self status].total;
   BOOL idle = ![self working];
   if (idle && total.present > 0) {
-    NSString *message = @"The untether, OpenSSH, the shell and dpkg stay. Cydia goes, and a copy "
-                        @"of all but its caches is kept so that it can be put back.";
+    NSString *message = @"The untether, OpenSSH, the shell and dpkg stay. Cydia goes. Once the "
+                        @"device has restarted and been checked, this cannot be undone.";
     NSString *caution = [self caution];
     if (caution != nil) {
       message = [message stringByAppendingFormat:@" %@", caution];
@@ -218,16 +219,6 @@ NSString *FFCydiaSummary(void) {
                                destructive:YES
                                     action:^{
                                       [weak ask:FFVerbRemove title:@"Remove" message:message];
-                                    }]];
-  }
-  if (idle && total.removed > 0) {
-    NSString *message = @"Cydia is copied back to where it was, and its packages are entered in "
-                        @"dpkg's records again. It downloads its package lists again when it is "
-                        @"opened.";
-    [rows addObject:[FFRow buttonWithTitle:@"Put Cydia Back"
-                               destructive:NO
-                                    action:^{
-                                      [weak ask:FFVerbRestore title:@"Put Back" message:message];
                                     }]];
   }
   if (rows.count == 0) {

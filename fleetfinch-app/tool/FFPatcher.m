@@ -806,22 +806,25 @@ int FFInstallPatches(NSArray<NSString *> *words) {
   NSMutableArray<NSString *> *installed = [NSMutableArray new];
   FFSay(@"Installing %@, one at a time.", FFUpgrades(wanted.count));
   for (FFPatch *patch in wanted) {
-    FFTickPatches(FFVerbInstall, installed.count, wanted.count, patch.title, started);
-    FFSay(@"Installing %@.", patch.name);
-    NSString *problem = FFInstallOne(patch);
-    if (problem != nil) {
-      NSMutableArray<NSString *> *left = [NSMutableArray new];
-      NSUInteger back = FFUndoPatch(patch.identifier, @"because it could not be installed", left);
-      NSString *line =
-        [NSString stringWithFormat:@"%@ was not installed: %@.%@", patch.name, problem,
-                                   back > 0 ? @" What it had changed was put back." : @""];
-      FFSay(@"%@", line);
-      [problems addObject:line];
-      [problems addObjectsFromArray:left];
-      break;
+    @autoreleasepool {
+      FFTickPatches(FFVerbInstall, installed.count, wanted.count, patch.title, started);
+      FFSay(@"Installing %@.", patch.name);
+      NSString *problem = FFInstallOne(patch);
+      if (problem != nil) {
+        NSMutableArray<NSString *> *left = [NSMutableArray new];
+        NSUInteger back =
+          FFUndoPatch(patch.identifier, @"because it could not be installed", left);
+        NSString *line =
+          [NSString stringWithFormat:@"%@ was not installed: %@.%@", patch.name, problem,
+                                     back > 0 ? @" What it had changed was put back." : @""];
+        FFSay(@"%@", line);
+        [problems addObject:line];
+        [problems addObjectsFromArray:left];
+        break;
+      }
+      [installed addObject:patch.name];
+      FFSay(@"Installed %@.", patch.name);
     }
-    [installed addObject:patch.name];
-    FFSay(@"Installed %@.", patch.name);
   }
   NSString *result =
     problems.count == 0
@@ -829,101 +832,6 @@ int FFInstallPatches(NSArray<NSString *> *words) {
       : [NSString stringWithFormat:@"Installed %lu of %@.", (unsigned long)installed.count,
                                    FFUpgrades(wanted.count)];
   FFFinishPatches(FFVerbInstall, result, problems);
-  return problems.count > 0 ? 1 : 0;
-}
-
-static NSSet<NSString *> *FFPathsOfRecord(NSDictionary *record) {
-  NSMutableSet<NSString *> *paths = [NSMutableSet new];
-  for (NSDictionary *entry in record[@"files"]) {
-    if ([entry isKindOfClass:[NSDictionary class]] &&
-        [entry[@"path"] isKindOfClass:[NSString class]]) {
-      [paths addObject:entry[@"path"]];
-    }
-  }
-  return paths;
-}
-
-static NSString *FFRefuseUndo(NSArray<NSString *> *wanted, NSDictionary *journal) {
-  for (FFPatch *patch in FFBundledPatches()) {
-    if ([wanted containsObject:patch.identifier] ||
-        FFPatchRecord(journal, patch.identifier) == nil) {
-      continue;
-    }
-    for (NSString *need in patch.needs) {
-      if ([wanted containsObject:need]) {
-        return [NSString stringWithFormat:@"%@ is installed and needs %@; put both back, or "
-                                          @"everything",
-                                          patch.name, need];
-      }
-    }
-  }
-  NSArray *records = journal[@"patches"];
-  for (NSUInteger index = 0; index < records.count; index++) {
-    NSDictionary *record = records[index];
-    if (record[@"undone"] != nil || ![wanted containsObject:record[@"id"]]) {
-      continue;
-    }
-    NSSet<NSString *> *paths = FFPathsOfRecord(record);
-    for (NSUInteger later = index + 1; later < records.count; later++) {
-      NSDictionary *other = records[later];
-      if (other[@"undone"] != nil || [wanted containsObject:other[@"id"]]) {
-        continue;
-      }
-      NSMutableSet<NSString *> *shared = [paths mutableCopy];
-      [shared intersectSet:FFPathsOfRecord(other)];
-      if (shared.count > 0) {
-        return [NSString stringWithFormat:@"%@ %@ changed %@ after %@ %@ did; put both back, "
-                                          @"or everything",
-                                          other[@"title"], other[@"version"], shared.anyObject,
-                                          record[@"title"], record[@"version"]];
-      }
-    }
-  }
-  return nil;
-}
-
-int FFUndoPatches(NSArray<NSString *> *words) {
-  NSDictionary *journal = FFReadPatchJournal();
-  NSMutableArray<NSString *> *wanted = [NSMutableArray new];
-  for (NSDictionary *record in [journal[@"patches"] reverseObjectEnumerator]) {
-    NSString *identifier = record[@"id"];
-    if (record[@"undone"] == nil && ![wanted containsObject:identifier] &&
-        (words.count == 0 || [words containsObject:identifier])) {
-      [wanted addObject:identifier];
-    }
-  }
-  if (wanted.count == 0) {
-    NSString *result = @"No upgrade is installed that could be put back.";
-    FFSay(@"%@", result);
-    FFFinishPatches(FFVerbUndo, result, @[]);
-    return 0;
-  }
-  NSString *refused = FFRefuseUndo(wanted, journal);
-  if (refused != nil) {
-    NSString *problem = [NSString stringWithFormat:@"Nothing was put back: %@.", refused];
-    FFSay(@"%@", problem);
-    FFFinishPatches(FFVerbUndo, problem, @[ problem ]);
-    return 1;
-  }
-  if (!FFMakeSystemVolumeWritable()) {
-    NSString *problem = @"The system volume is read-only on this start and could not be made "
-                        @"writable, so no upgrade can be put back. Restart the device and try "
-                        @"again.";
-    FFSay(@"%@", problem);
-    FFFinishPatches(FFVerbUndo, problem, @[ problem ]);
-    return 1;
-  }
-  NSDate *started = [NSDate date];
-  NSMutableArray<NSString *> *problems = [NSMutableArray new];
-  NSUInteger done = 0;
-  for (NSString *identifier in wanted) {
-    FFTickPatches(FFVerbUndo, done, wanted.count, identifier, started);
-    FFUndoPatch(identifier, @"because it was asked for", problems);
-    done++;
-  }
-  NSString *result = [NSString
-    stringWithFormat:@"Put back what %@ had replaced.", FFUpgrades(wanted.count)];
-  FFFinishPatches(FFVerbUndo, result, problems);
   return problems.count > 0 ? 1 : 0;
 }
 
@@ -1000,6 +908,40 @@ void FFMarkPatchesSurvived(void) {
   }
   if (waiting.count > 0) {
     FFWritePatchJournal(journal);
+  }
+}
+
+void FFMakePatchesPermanent(void) {
+  NSFileManager *manager = [NSFileManager defaultManager];
+  NSMutableDictionary *journal = FFPatchJournal();
+  NSUInteger made = 0;
+  for (NSMutableDictionary *record in journal[@"patches"]) {
+    NSString *identifier = record[@"id"];
+    NSString *version = record[@"version"];
+    if (record[@"survived"] == nil || record[@"undone"] != nil || record[@"permanent"] != nil ||
+        ![identifier isKindOfClass:[NSString class]] || ![version isKindOfClass:[NSString class]]) {
+      continue;
+    }
+    NSString *folder = [[FFPatchedFolder stringByAppendingPathComponent:identifier]
+      stringByAppendingPathComponent:version];
+    struct stat info;
+    if (lstat(folder.fileSystemRepresentation, &info) == 0 &&
+        ![manager removeItemAtPath:folder error:NULL]) {
+      FFSay(@"What %@ %@ replaced could not be deleted, so it is still kept.", record[@"title"],
+            version);
+      continue;
+    }
+    FFPruneEmptyFolders(folder.stringByDeletingLastPathComponent, FFPatchedFolder);
+    record[@"permanent"] = [NSDate date];
+    made += 1;
+  }
+  if (made > 0) {
+    FFWritePatchJournal(journal);
+    rmdir(FFPatchedFolder.fileSystemRepresentation);
+    FFSay(@"%@ permanent: what %@ replaced was deleted.",
+          made == 1 ? @"1 upgrade is" : [NSString stringWithFormat:@"%lu upgrades are",
+                                                                   (unsigned long)made],
+          made == 1 ? @"it" : @"they");
   }
 }
 
@@ -1133,8 +1075,7 @@ int FFPatchesCommand(NSArray<NSString *> *arguments) {
   if ([verb isEqualToString:FFLoadsVerb]) {
     return FFLoadOne(words);
   }
-  BOOL installing = [verb isEqualToString:FFVerbInstall];
-  if (!installing && ![verb isEqualToString:FFVerbUndo]) {
+  if (![verb isEqualToString:FFVerbInstall]) {
     fprintf(stderr, "fleetfinch: patches does not know how to %s\n", verb.UTF8String);
     return 1;
   }
@@ -1152,6 +1093,6 @@ int FFPatchesCommand(NSArray<NSString *> *arguments) {
     }
   }
   return FFHandOver(FFListPatches, verb, words, ^int {
-    return installing ? FFInstallPatches(words) : FFUndoPatches(words);
+    return FFInstallPatches(words);
   });
 }

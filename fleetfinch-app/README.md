@@ -73,6 +73,16 @@ The helper does the work (`tool/FFOnboarder.m`), so a run goes on whatever happe
 
 The run's record is `/private/var/FleetFinch/onboarding.plist`: each step with its state and result, when the run started and ended, the helper process working on it and the start that process belongs to, and where in `cleanup.log` the run's lines begin. A run that was cut short, because the helper ended or the device restarted in the middle of a job, is taken up again at the next start, or when Run Onboarding is pressed again: the job that was cut short runs again, and its own records say how far it had got.
 
+### Permanent, and required
+
+What onboarding changes is permanent. Each job keeps copies of what it changes only until the restart that follows it. When the helper has found the device reachable after that restart, it deletes the copies: see After a restart under Cleanup, and Bundled upgrades under Patches. No button and no command puts anything back, and the question the button asks says so.
+
+Onboarding is finished when nothing is left of the two lists, every upgrade that came with the app is installed, and all of it is permanent. The helper then adds `fleetfinch-onboarding (= 1)` to the `Provides` line of dpkg's entry for `com.fleetfinch.base`. That line is what makes onboarding a prerequisite. Every other package of the Fleet Finch ecosystem is to declare `Depends: fleetfinch-onboarding (>= 1)` in its `control` file, and dpkg, which the desktop app and any other installer go through, will not set such a package up on a device that has not finished. The desktop app's own check of a package's dependencies reads `Provides` as well, so it refuses before it copies anything. The number goes up when a later onboarding does something an app needs.
+
+Two packages do not declare it: Fleet Finch itself, which runs onboarding, and Finch Logs, which is optional and is there to record it.
+
+In the app, the Apps tab shows one row, Onboarding with Not finished, until onboarding is finished.
+
 ### The progress page
 
 `app/FFOnboardingController.m` follows the desktop app's activity pane. It shows when the run started, then each step with an icon for its state (an empty circle for one not started yet, a spinner for the one running, a tick, or a red mark for the one that stopped the run), its result or what it is doing now, and a progress bar while a job reports how far it has got. Below that come the run's lines from `cleanup.log`, the newest last, the last 400 to 500 of them, with onboarding's own lines in bold.
@@ -93,6 +103,7 @@ Which app is in front comes from the kernel's memory priorities: the app on scre
 | ------------------------------ | -------------------------------------------------------------------------------------------- |
 | `fleetfinch onboarding status` | The steps of the last run with their state and result, and what is left to do                |
 | `fleetfinch onboarding run`    | Starts a run through the helper and prints its log until the run ends or the device restarts |
+| `fleetfinch onboarding done`   | Whether onboarding is finished and permanent; exits with 1 if it is not                      |
 
 ### What it was tested on
 
@@ -105,11 +116,21 @@ The test iPad 2 on iOS 9.3.5, on 2026-11-30. Everything was already removed and 
 
 Not tested: a run with the whole stock list and Cydia still installed (each job takes as long as when its own button is pressed: about 20 minutes for the stock list), a run in which a job or a check fails, a real press on the Home button, a device with a passcode, and any other model.
 
+The run that settled it, on 2026-11-30 from 13:22 to 13:59, on the iPad 2 freshly restored and set up again: the whole of onboarding in one go, with Finch Logs recording.
+
+- All six steps done: 4,075 stock things removed (941 MB freed), a restart, Cydia removed (41 things), a restart, all 26 upgrades installed, a restart, and each check after a restart passed. `fleetfinch cleanup check`, `cydia check` and `patches check` passed afterwards, and the helper's log has no problem line among its 4,469.
+- Finch Logs holds two crash reports from the run, both of the Calendar widget at the moment its app was removed, and the same warnings every start of this device shows. iOS noted the helper twice without stopping it: once three minutes into the removal, when it had used half a processor throughout, and once near the end of the upgrades, when it had grown past its 48 MB mark. The second was memory that built up across the 26 upgrades of one run, and each upgrade now gives its memory back before the next; that change has not been through a run of its own.
+- The build without put-back was installed on that device afterwards. Its helper deleted the copies of 4,075 stock things and 36 Cydia things and what the 26 upgrades had replaced, 1.0 GB on the data volume, in about ninety seconds, and wrote the sizes to `removed.plist`; the pages and `cleanup status` show the same 955 MB and 14.9 MB as before. `fleetfinch onboarding done` then answered finished, and `com.fleetfinch.base` provides `fleetfinch-onboarding (= 1)`.
+- A throwaway package that depends on `fleetfinch-onboarding (>= 1)` installed, and one that depends on `(>= 2)` was left unconfigured by dpkg with the reason; both were purged.
+- The pages were read through the test hook: no put-back button on the three pages, Nothing to do on each, the Apps tab open. A build made to think onboarding unfinished showed the Apps tab's one row.
+
+Not tested: the desktop app refusing such a package, the helper's own put-back after a failed check, and a device that goes through onboarding from the start with this build, where the copies are deleted during the Restart and check steps.
+
 ## Cleanup
 
-Stock Apps and Services (`app/FFCleanupController.m`) removes what `app/Resources/Cleanup.plist` lists and can put all of it back. The list is made of groups, and a run goes through them in the order they are written: the stock apps first, then files on the system volume that nothing needs any more, then launch services. A group may carry a `models` list, and is then left out on any other model: the cellular radio software, for one, is only unused on an iPad without a cellular radio. Removing the apps first takes away most of what asks the background services for work, so the services can be judged with their clients gone.
+Stock Apps and Services (`app/FFCleanupController.m`) removes what `app/Resources/Cleanup.plist` lists. A removal is permanent once the device has restarted and passed its check. The list is made of groups, and a run goes through them in the order they are written: the stock apps first, then files on the system volume that nothing needs any more, then launch services. A group may carry a `models` list, and is then left out on any other model: the cellular radio software, for one, is only unused on an iPad without a cellular radio. Removing the apps first takes away most of what asks the background services for work, so the services can be judged with their clients gone.
 
-The page shows what is removed and what is still installed with the space each takes, the free space on the system volume, each group, a red Remove Stock Apps and Services button, and Put Everything Back once something has been removed. A tap on a group lists what is in it (`app/FFCleanupGroupController.m`) with buttons to remove or put back that group alone. Every button asks first.
+The page shows what is removed and what is still installed with the space each takes, the free space on the system volume, each group and a red Remove Stock Apps and Services button while anything is left. A tap on a group lists what is in it (`app/FFCleanupGroupController.m`) with a button to remove that group alone. Every button asks first.
 
 ### How a removal is made
 
@@ -119,7 +140,7 @@ For each thing on the list the helper:
 
 1. Makes sure the system volume can be written. A jailbroken start now and then leaves it read-only (about one in twenty on the test device); the helper remounts it with `/sbin/mount -u -w /`, and stops with a message if that does not work.
 2. Refuses it unless it is on the list, sits in one of the system volume's folders, and is not something the device needs to start, to be reached, or to keep Safari, Settings, SpringBoard and Fleet Finch (`FFKeptTrees` and `FFKeptFiles` in `tool/FFCleaner.m`).
-3. Copies it to `/private/var/FleetFinch/Removed`, under the same path it had, and compares the copy with the original. The copy keeps the file system's compression, so it goes back at the size it had.
+3. Copies it to `/private/var/FleetFinch/Removed`, under the same path it had, and compares the copy with the original. The copy is there only until the batch has passed its check after a restart.
 4. Writes its path to the batch's list in `/private/var/FleetFinch/Batches`, then deletes the original.
 
 `/private/var/FleetFinch/cleanup.plist` records each run as a batch, and the batch is written there before its first change, so a run that is cut short is still known. `/private/var/FleetFinch/cleanup.log` keeps a line for everything done.
@@ -134,11 +155,13 @@ The helper's launch service runs at the highest priority launchd gives (`Nice` -
 
 A batch that has not been through a restart is on trial. The helper runs at every start, and if such a batch exists it waits two minutes and then checks, up to seven times twenty seconds apart, that the Home screen is running and has stayed up, the device has a network address, the SSH port answers if it did before, and the processors are not still full. The Home screen counts as having stayed up once it is two and a half minutes old and iOS's watchdog has written no `stacks+backboardd` report since the start: without a service it waits for, iOS kills and restarts the Home screen every two minutes, and restarts the device after the second time. If that holds, the batch is marked as through a restart. If it does not, the helper puts the batch back, and restarts the device once if it still cannot be reached.
 
-### Putting things back
+Once a batch is through its restart it is permanent. The helper writes the size of each removed thing to `/private/var/FleetFinch/removed.plist`, which is what the pages and `fleetfinch cleanup status` show from then on, deletes the copies, and marks the batch as permanent in `cleanup.plist`. A device that was cleaned up by an earlier build gets the same treatment the first time this build's helper starts. Nothing can be put back after that: the only way back to the stock system is to restore the device.
 
-Put Everything Back, or Put This Group Back on a group's page, copies each thing from `/private/var/FleetFinch/Removed` to where it was, compares the copy with the kept one byte for byte, and only then deletes the kept one. The last batch goes back first and each batch backwards, so a program is back before the launch definition that runs it. A definition that loads on this hardware is loaded with `launchctl load` as soon as it is back, and the Home screen's list of apps is made again once apps have returned. Restart the device afterwards, so that every service starts the way it does on the stock system.
+### What is left of putting back
 
-The Home screen's arrangement goes back too. iOS forgets where an app's icon was when the app goes, so before a run takes apps away the helper asks SpringBoard for its arrangement and keeps it in `/private/var/FleetFinch/arrangement.plist`. It does that only while every listed app is still installed, so a later run cannot replace it with a half-empty Home screen. When a put-back has returned apps and none of the listed apps is still removed, the helper hands the arrangement back to SpringBoard and reads it again until every returned app is shown in its place, then deletes its copy (`tool/FFArrangement.m`). It uses the calls Apple's own icon service uses for iTunes, `SBGetIconState` and `SBSetIconState`, which SpringBoard allows to a program with the `com.apple.springboard.iconState` entitlement. The apps come back with the blue dot iOS gives a new app. A device that was cleaned up by a build without this has nothing saved, and its apps return where iOS puts them.
+No button and no command puts anything back. Until 2026-11-30 the page had Put Everything Back, a group's page had Put This Group Back and the helper had `cleanup restore`. They were taken out once the whole list had been proven on a freshly restored device, and with them went the saving of the Home screen's arrangement.
+
+What is left is the helper's own put-back of a batch that fails its check after a restart. It copies each thing from `/private/var/FleetFinch/Removed` to where it was, compares the copy with the kept one byte for byte, and only then deletes the kept one. The last batch goes back first and each batch backwards, so a program is back before the launch definition that runs it. A definition that loads on this hardware is loaded with `launchctl load` as soon as it is back, and the Home screen's list of apps is made again once apps have returned, where iOS puts them.
 
 While the helper works, in either direction, the SSH service can answer late or not at all for a minute or two at a time. The helper runs above everything else, and this jailbreak's SSH service is started by launchd at background priority, so it waits. It answers again by itself.
 
@@ -156,13 +179,12 @@ On battery a connection can still fail now and then, as it can on the stock syst
 
 ### From a shell
 
-| Command                                          | What it does                                                                                     |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `fleetfinch cleanup status`                      | Each group with how much of it is installed, removed or not on this device, and each batch       |
-| `fleetfinch cleanup list [GROUP]`                | Each thing on the list with its state and size                                                   |
-| `fleetfinch cleanup check`                       | Whether the device can be reached, awake and asleep, and any launch service without its program  |
-| `fleetfinch cleanup remove [GROUP \| PATH ...]`  | Removes the groups or listed paths named, or everything listed; the work is handed to the helper |
-| `fleetfinch cleanup restore [GROUP \| PATH ...]` | Puts them back, or everything that was removed                                                   |
+| Command                                         | What it does                                                                                     |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `fleetfinch cleanup status`                     | Each group with how much of it is installed, removed or not on this device, and each batch       |
+| `fleetfinch cleanup list [GROUP]`               | Each thing on the list with its state and size                                                   |
+| `fleetfinch cleanup check`                      | Whether the device can be reached, awake and asleep, and any launch service without its program  |
+| `fleetfinch cleanup remove [GROUP \| PATH ...]` | Removes the groups or listed paths named, or everything listed; the work is handed to the helper |
 
 ### What the list holds
 
@@ -274,7 +296,7 @@ Not tested: the page at iPhone width, any other model, and a Bluetooth accessory
 
 A device gets its untether and its SSH service through Cydia: Carbon jailbreaks it and installs Cydia, and the iocaste untether and OpenSSH are then installed from Cydia's sources. After that Cydia has nothing left to do, and it is old and no longer maintained. Cydia under Utilities (`app/FFCydiaController.m`) removes it with everything that belongs to it, and Fleet Finch takes over the parts the device still needs.
 
-The page shows whether Cydia is installed, the parts that stay, the groups that go, a red Remove Cydia button, and Put Cydia Back once it has been removed. A tap on a part that stays lists what is in it (`app/FFKeptController.m`). Cydia is removed and put back as a whole, so a group's page has no buttons of its own. `app/Resources/Cydia.plist` holds both lists.
+The page shows whether Cydia is installed, the parts that stay, the groups that go and a red Remove Cydia button while it is installed. A tap on a part that stays lists what is in it (`app/FFKeptController.m`). Cydia is removed as a whole, so a group's page has no buttons of its own. `app/Resources/Cydia.plist` holds both lists.
 
 ### What Cydia's set-up put on the device
 
@@ -327,11 +349,11 @@ The first six groups are copied to `/private/var/FleetFinch/Removed` like everyt
 
 Left alone, because they are not Cydia's: the certificate tool and the marker of the Carbon jailbreak (`/usr/local/bin/CertificateManager`, `/.installed_carbon`), the app installer and app list service of iOS as the jailbreak signed them (`/usr/libexec/installd`, `/usr/libexec/lsd`), and `/var/db/stash`, where the set-up moved the modules that `passwd` and `login` load.
 
-### After a restart, and putting Cydia back
+### After a restart
 
-The removal is one batch like any other. Until it has been through a restart, the helper checks at the next start that the Home screen stays up, the device has a network address and the SSH port answers, and puts Cydia back by itself if not.
+The removal is one batch like any other. Until it has been through a restart, the helper checks at the next start that the Home screen stays up, the device has a network address and the SSH port answers, and puts Cydia back by itself if not. Once it is through, the copies are deleted and Cydia is gone for good. dpkg's records of its packages stay set aside in `/private/var/FleetFinch/Records`, which is where the helper reads the versions the kept parts came with.
 
-Put Cydia Back returns dpkg's records first and Cydia's files second. The order matters: loading Cydia's start-up service runs its script at once, and the script reads dpkg's `status`, spends ten seconds or more asking the device about itself, and writes the file back from what it read. If the files went first, it would read the short file and write it over the full one. The script writes the placeholders again as the device is at that moment, so their number can differ by one or two from before. Cydia's icon comes back where iOS puts a new app.
+When the helper puts Cydia back by itself after a failed check, it returns dpkg's records first and Cydia's files second. The order matters: loading Cydia's start-up service runs its script at once, and the script reads dpkg's `status`, spends ten seconds or more asking the device about itself, and writes the file back from what it read. If the files went first, it would read the short file and write it over the full one. The script writes the placeholders again as the device is at that moment, so their number can differ by one or two from before. Cydia's icon comes back where iOS puts a new app.
 
 ### From a shell
 
@@ -341,7 +363,6 @@ Put Cydia Back returns dpkg's records first and Cydia's files second. The order 
 | `fleetfinch cydia list [GROUP]` | Each thing that goes with Cydia, with its state and size                                                  |
 | `fleetfinch cydia check`        | Whether every kept path is there, what has changed since it was recorded, and what a removal would refuse |
 | `fleetfinch cydia remove`       | Takes the parts over, then removes Cydia                                                                  |
-| `fleetfinch cydia restore`      | Puts Cydia back                                                                                           |
 
 ### What it was tested on
 
@@ -526,9 +547,9 @@ Install all upgrades asks first and then writes a request for the helper, as the
 4. Ends the programs named in `restarts` and runs the `checks`.
 5. Marks the upgrade as installed, and writes the `Provides` line of dpkg's entry for `com.fleetfinch.base` again from the `upgrades` rows of the installed upgrades, so that a kept package an upgrade has replaced is provided at the upgrade's version, such as `dpkg (= 1.23.12)`. If `dpkg-query` cannot read the records afterwards, the old line is put back. If any step failed, it puts back everything the upgrade had changed and says why.
 
-An installed upgrade is on trial until the device has been restarted. At the next start the helper checks what it checks after a removal (After a restart, above), and then runs the checks of every upgrade that is on trial again. If the device cannot be reached or a check fails, it puts back every upgrade on trial by itself, the last one first. An upgrade that a restart cut short is put back when the helper next starts.
+An installed upgrade is on trial until the device has been restarted. At the next start the helper checks what it checks after a removal (After a restart, above), and then runs the checks of every upgrade that is on trial again. If the device cannot be reached or a check fails, it puts back every upgrade on trial by itself, the last one first. An upgrade that a restart cut short is put back when the helper next starts. If everything holds, the upgrades are permanent: the helper deletes what they replaced from `Patched` and marks them in `patches.plist`.
 
-Putting back goes the other way: the last change first, each path from its kept copy, or taken away if the upgrade made it. The helper will not put back one upgrade alone while another installed upgrade needs it, or while a later upgrade has changed one of the same paths since; then both go back together, or everything does. After a put-back the helper writes the `Provides` line again from the upgrades still installed.
+No command puts an installed upgrade back; `fleetfinch patches undo` was taken out on 2026-11-30. The helper puts back by itself only an upgrade that fails while it is being installed, one that a restart cut short, and the upgrades on trial when a check after a restart fails. That goes the other way: the last change first, each path from its kept copy, or taken away if the upgrade made it.
 
 `fleetfinch cydia check` passes over the kept files of the old packages that an installed upgrade has replaced, since the upgrade's own records and checks now stand for them.
 
@@ -539,7 +560,6 @@ The page lists the upgrades above the charts as Not installed, as Installed, on 
 | `fleetfinch patches status`             | The upgrades that came with the app, in order, and which of them are installed                      |
 | `fleetfinch patches check`              | Whether what the installed upgrades put down is still in place, and whether their checks still pass |
 | `fleetfinch patches install [NAME ...]` | Installs those not installed yet, or the ones named; the work is handed to the helper               |
-| `fleetfinch patches undo [NAME ...]`    | Puts back what they replaced, the last one first, or what the ones named replaced                   |
 
 ### Recipes
 

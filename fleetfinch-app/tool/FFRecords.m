@@ -378,6 +378,88 @@ NSString *FFRefreshBaseVersions(NSDictionary<NSString *, NSString *> *patched) {
   return problem;
 }
 
+static BOOL FFStanzaProvides(NSString *stanza, NSString *name) {
+  NSCharacterSet *space = [NSCharacterSet whitespaceCharacterSet];
+  for (NSString *each in [FFField(stanza, @"Provides") componentsSeparatedByString:@","]) {
+    NSString *entry = [each stringByTrimmingCharactersInSet:space];
+    if ([[entry componentsSeparatedByString:@" "].firstObject isEqualToString:name]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+BOOL FFBaseProvides(NSString *name) {
+  NSStringEncoding encoding = NSUTF8StringEncoding;
+  NSString *text = FFReadText(FFPackageFile(FFStatusName), &encoding);
+  for (NSString *stanza in FFSplitStanzas(text ?: @"")) {
+    if ([FFField(stanza, FFNameField) isEqualToString:FFBasePackage]) {
+      return FFStanzaProvides(stanza, name);
+    }
+  }
+  return NO;
+}
+
+static NSString *FFStanzaProviding(NSString *stanza, NSString *entry) {
+  NSString *prefix = @"Provides:";
+  NSMutableArray<NSString *> *lines = [NSMutableArray new];
+  BOOL added = NO;
+  for (NSString *line in [stanza componentsSeparatedByString:@"\n"]) {
+    if ([line hasPrefix:prefix] && !added) {
+      NSCharacterSet *space = [NSCharacterSet whitespaceCharacterSet];
+      NSString *listed = [[line substringFromIndex:prefix.length] stringByTrimmingCharactersInSet:space];
+      [lines addObject:listed.length > 0
+                         ? [NSString stringWithFormat:@"Provides: %@, %@", listed, entry]
+                         : [@"Provides: " stringByAppendingString:entry]];
+      added = YES;
+    } else {
+      [lines addObject:line];
+    }
+  }
+  if (!added) {
+    NSUInteger at = 0;
+    while (at < lines.count && ![lines[at] hasPrefix:@"Description:"]) {
+      at += 1;
+    }
+    [lines insertObject:[@"Provides: " stringByAppendingString:entry] atIndex:at];
+  }
+  return [lines componentsJoinedByString:@"\n"];
+}
+
+NSString *FFProvideOnBase(NSString *name, NSString *version) {
+  int lock = FFLockPackages();
+  if (lock < 0) {
+    return FFBusyProblem;
+  }
+  NSStringEncoding encoding = NSUTF8StringEncoding;
+  NSString *text = FFReadText(FFPackageFile(FFStatusName), &encoding);
+  if (text == nil) {
+    close(lock);
+    return @"dpkg's status file could not be read";
+  }
+  NSString *entry = [NSString stringWithFormat:@"%@ (= %@)", name, version];
+  NSMutableArray<NSString *> *stanzas = [NSMutableArray new];
+  BOOL found = NO;
+  for (NSString *stanza in FFSplitStanzas(text)) {
+    BOOL base = [FFField(stanza, FFNameField) isEqualToString:FFBasePackage];
+    found = found || base;
+    [stanzas addObject:base && !FFStanzaProvides(stanza, name) ? FFStanzaProviding(stanza, entry)
+                                                                 : stanza];
+  }
+  NSString *fresh = FFJoinStanzas(stanzas);
+  NSString *problem = found ? nil : @"dpkg's records do not have Fleet Finch's own entry";
+  if (problem == nil && ![fresh isEqualToString:text]) {
+    if (!FFWriteText(fresh, FFPackageFile(FFStatusName), encoding)) {
+      problem = @"dpkg's status file could not be written";
+    } else if (!FFPackagesCanBeRead()) {
+      FFWriteText(text, FFPackageFile(FFStatusName), encoding);
+      problem = @"dpkg could not read its records with the new entry, so they were put back";
+    }
+  }
+  close(lock);
+  return problem;
+}
+
 NSDictionary<NSString *, NSString *> *FFInstalledPackages(void) {
   NSMutableDictionary<NSString *, NSString *> *installed = [NSMutableDictionary new];
   NSStringEncoding encoding = NSUTF8StringEncoding;

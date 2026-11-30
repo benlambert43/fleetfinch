@@ -155,8 +155,8 @@ NSString *FFPatchesSummary(void) {
   }
   NSString *message = [NSString
     stringWithFormat:@"Fleet Finch installs %@, one at a time and in this order, and stops at "
-                     @"the first that fails:\n\n%@\n\nIt keeps what each one replaces, so "
-                     @"that it can be put back.",
+                     @"the first that fails:\n\n%@\n\nOnce the device has restarted and "
+                     @"been checked, this cannot be undone.",
                      FFUpgradeCount(pending.count), [names componentsJoinedByString:@"\n"]];
   UIAlertController *alert =
     [UIAlertController alertControllerWithTitle:@"Install all upgrades"
@@ -223,8 +223,8 @@ NSString *FFPatchesSummary(void) {
     problems.count > 0
       ? [problems componentsJoinedByString:@"\n\n"]
       : @"After the next restart Fleet Finch checks that the device can still be reached and "
-        @"that each upgrade still passes its own checks, and puts back what was installed if "
-        @"not.";
+        @"that each upgrade still passes its own checks. If so, the upgrades are permanent; "
+        @"if not, it puts back what was installed.";
   [self tell:result message:message];
 }
 

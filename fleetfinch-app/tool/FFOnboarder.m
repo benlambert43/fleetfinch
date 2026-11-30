@@ -12,6 +12,7 @@
 #import "FFOnboarding.h"
 #import "FFPatcher.h"
 #import "FFPatches.h"
+#import "FFRecords.h"
 
 extern int reboot(int how);
 extern int memorystatus_control(uint32_t command, int32_t pid, uint32_t flags, void *buffer,
@@ -420,6 +421,63 @@ void FFRunOnboarding(void) {
   FFGoOnWithOnboarding();
 }
 
+BOOL FFOnboardingIsFinished(NSString **left) {
+  NSString *waiting = nil;
+  NSUInteger stock = FFPresentOn(FFListStock);
+  NSUInteger cydia = FFPresentOn(FFListCydia);
+  NSUInteger upgrades = FFUpgradesLeft();
+  if (stock + cydia + upgrades > 0) {
+    waiting = [NSString
+      stringWithFormat:@"%@ of the stock apps and services, %@ of Cydia and %@ are left to do",
+                       FFCountOf(stock, @"thing", @"things"),
+                       FFCountOf(cydia, @"thing", @"things"),
+                       FFCountOf(upgrades, @"upgrade", @"upgrades")];
+  }
+  for (NSDictionary *batch in FFReadJournal()[@"batches"]) {
+    if (waiting == nil && batch[@"restored"] == nil && batch[@"permanent"] == nil) {
+      waiting = [NSString stringWithFormat:@"batch %@ has not been through a restart and its "
+                                           @"check",
+                                           batch[@"id"]];
+    }
+  }
+  for (NSDictionary *record in FFReadPatchJournal()[@"patches"]) {
+    if (waiting == nil && record[@"undone"] == nil && record[@"permanent"] == nil) {
+      waiting = [NSString stringWithFormat:@"%@ %@ has not been through a restart and its check",
+                                           record[@"title"], record[@"version"]];
+    }
+  }
+  if (left != NULL) {
+    *left = waiting;
+  }
+  return waiting == nil;
+}
+
+void FFMarkOnboarded(void) {
+  if (FFBaseProvides(FFOnboardedPackage) || !FFOnboardingIsFinished(NULL)) {
+    return;
+  }
+  NSString *problem = FFProvideOnBase(FFOnboardedPackage, FFOnboardedVersion);
+  if (problem != nil) {
+    FFSay(@"Onboarding is finished, but dpkg was not told: %@.", problem);
+  } else {
+    FFSay(@"Onboarding is finished and permanent. %@ now provides %@ %@, which other Fleet "
+          @"Finch packages depend on.",
+          FFBasePackage, FFOnboardedPackage, FFOnboardedVersion);
+  }
+}
+
+static int FFPrintDone(void) {
+  NSString *left = nil;
+  if (!FFOnboardingIsFinished(&left)) {
+    printf("Onboarding is not finished: %s.\n", left.UTF8String);
+    return 1;
+  }
+  BOOL told = FFBaseProvides(FFOnboardedPackage);
+  printf("Onboarding is finished and permanent%s.\n",
+         told ? "" : ", but dpkg has not been told yet; the helper does that when it next runs");
+  return told ? 0 : 1;
+}
+
 static void FFPrintOnboarding(void) {
   NSDictionary *record = FFReadOnboarding();
   NSArray<NSDictionary *> *steps = FFOnboardingSteps(record);
@@ -491,6 +549,9 @@ int FFOnboardingCommand(NSArray<NSString *> *arguments) {
   }
   if ([verb isEqualToString:FFVerbRun]) {
     return FFFollowOnboarding();
+  }
+  if ([verb isEqualToString:@"done"]) {
+    return FFPrintDone();
   }
   fprintf(stderr, "fleetfinch: onboarding does not know how to %s\n", verb.UTF8String);
   return 1;

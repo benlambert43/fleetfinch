@@ -6,7 +6,6 @@ extern NSString *const FFPatchJournalPath;
 extern NSString *const FFPatchedFolder;
 extern NSString *const FFListPatches;
 extern NSString *const FFVerbInstall;
-extern NSString *const FFVerbUndo;
 extern NSString *const FFCheckTrustStore;
 extern NSString *const FFCheckRuns;
 extern NSString *const FFCheckLoads;

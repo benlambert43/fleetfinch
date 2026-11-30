@@ -6,7 +6,6 @@ NSString *const FFPatchJournalPath = @"/private/var/FleetFinch/patches.plist";
 NSString *const FFPatchedFolder = @"/private/var/FleetFinch/Patched";
 NSString *const FFListPatches = @"patches";
 NSString *const FFVerbInstall = @"install";
-NSString *const FFVerbUndo = @"undo";
 NSString *const FFCheckTrustStore = @"trust-store";
 NSString *const FFCheckRuns = @"runs";
 NSString *const FFCheckLoads = @"loads";

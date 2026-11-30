@@ -76,7 +76,7 @@ static NSString *FFShownName(NSString *path) {
     [actions addObject:[FFRow rowWithTitle:@"Working" detail:@"Checking"]];
   } else if (whole) {
     NSString *state = present > 0 ? (removed > 0 ? @"Partly removed" : @"Installed")
-                                  : (removed > 0 ? @"Removed, a copy is kept" : @"Not here");
+                                  : (removed > 0 ? @"Removed" : @"Not here");
     [actions addObject:[FFRow rowWithTitle:@"With Cydia" detail:state]];
   } else if ([progress[@"running"] boolValue]) {
     NSString *step = [NSString stringWithFormat:@"%@ of %@", progress[@"done"], progress[@"total"]];
@@ -88,17 +88,8 @@ static NSString *FFShownName(NSString *path) {
                                          action:^{
                                            [weak ask:FFVerbRemove
                                                title:@"Remove"
-                                             message:@"It is copied to the data volume first, so "
-                                                     @"it can be put back."];
-                                         }]];
-    }
-    if (removed > 0) {
-      [actions addObject:[FFRow buttonWithTitle:@"Put This Group Back"
-                                    destructive:NO
-                                         action:^{
-                                           [weak ask:FFVerbRestore
-                                               title:@"Put Back"
-                                             message:@"It is copied back to where it was."];
+                                             message:@"Once the device has restarted and "
+                                                     @"been checked, this cannot be undone."];
                                          }]];
     }
   }

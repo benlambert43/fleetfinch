@@ -46,6 +46,8 @@ extern NSString *const FFStoreChanged;
 - (BOOL)patchIsInstalled:(FFPatch *)patch;
 - (BOOL)patchAwaitsRestart:(FFPatch *)patch;
 - (NSArray<FFPatch *> *)pendingPatches;
+- (BOOL)hasRead;
+- (BOOL)isOnboarded;
 - (void)refresh;
 - (void)measureList:(NSString *)list first:(NSString *)group;
 

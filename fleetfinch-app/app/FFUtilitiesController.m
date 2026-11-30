@@ -129,7 +129,7 @@ static NSString *FFCount(NSUInteger count, NSString *one, NSString *many) {
   }
   NSString *message = [NSString
     stringWithFormat:@"%@\n\nThe device restarts after %@ and cannot be used until onboarding "
-                     @"is complete.",
+                     @"is complete. What onboarding changes cannot be undone.",
                      [steps componentsJoinedByString:@"\n"],
                      steps.count == 1 ? @"it" : @"each of these"];
   UIAlertController *alert =

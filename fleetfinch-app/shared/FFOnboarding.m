@@ -13,6 +13,8 @@ NSString *const FFStepRunning = @"running";
 NSString *const FFStepDone = @"done";
 NSString *const FFStepFailed = @"failed";
 NSString *const FFStepRestart = @"restart";
+NSString *const FFOnboardedPackage = @"fleetfinch-onboarding";
+NSString *const FFOnboardedVersion = @"1";
 
 static const char *const FFHelperName = "fleetfinch";
 static const NSTimeInterval FFSameBoot = 1;
