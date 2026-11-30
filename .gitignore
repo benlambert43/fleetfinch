@@ -25,3 +25,5 @@ CLAUDE.local.md
 .aider*
 .specstory/
 fleetfinch-app/cleanup-log.txt
+fleetfinch-app/patch-log.txt
+!fleetfinch-app/app/Resources/Patches/**/*.pem

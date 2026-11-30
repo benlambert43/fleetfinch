@@ -2,6 +2,7 @@
 
 #import "FFCleanup.h"
 #import "FFDependencies.h"
+#import "FFPatches.h"
 
 extern NSString *const FFStoreChanged;
 
@@ -29,6 +30,7 @@ extern NSString *const FFStoreChanged;
 @property(nonatomic, readonly) NSArray<FFLiftedComponent *> *components;
 @property(nonatomic, readonly) FFDependencyList *dependencies;
 @property(nonatomic, readonly) NSString *build;
+@property(nonatomic, readonly) NSArray<FFPatch *> *patches;
 
 + (instancetype)shared;
 - (NSArray<FFCleanupGroup *> *)groupsOfList:(NSString *)list;
@@ -40,6 +42,9 @@ extern NSString *const FFStoreChanged;
 - (NSDictionary<NSString *, NSString *> *)packagesOfComponent:(NSString *)identifier;
 - (NSString *)versionOfPackage:(NSString *)identifier;
 - (NSString *)versionOfSystemItem:(NSString *)identifier;
+- (BOOL)patchIsInstalled:(FFPatch *)patch;
+- (BOOL)patchAwaitsRestart:(FFPatch *)patch;
+- (NSArray<FFPatch *> *)pendingPatches;
 - (void)refresh;
 - (void)measureList:(NSString *)list first:(NSString *)group;
 

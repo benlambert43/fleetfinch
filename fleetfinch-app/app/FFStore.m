@@ -186,6 +186,8 @@ static NSDictionary *FFLiftSummary(void) {
 @property(nonatomic) NSDictionary<NSString *, NSString *> *versions;
 @property(nonatomic) NSDictionary<NSString *, NSString *> *systemVersions;
 @property(nonatomic) NSString *build;
+@property(nonatomic) NSArray<FFPatch *> *patches;
+@property(nonatomic) NSDictionary *patchJournal;
 
 @end
 
@@ -200,6 +202,15 @@ static FFDependencyList *FFDependencyStock(NSArray<FFLiftedComponent *> *compone
     list = FFReadDependencies(components);
   });
   return list;
+}
+
+static NSArray<FFPatch *> *FFPatchStock(void) {
+  static NSArray<FFPatch *> *patches;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    patches = FFBundledPatches();
+  });
+  return patches;
 }
 
 static NSDictionary<NSString *, NSString *> *FFVersionsHere(NSDictionary *kept) {
@@ -297,6 +308,8 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   reading.build = FFSystemBuild();
   reading.systemVersions =
     FFSystemVersions(reading.dependencies, reading.build, reading.versions);
+  reading.patches = FFPatchStock();
+  reading.patchJournal = FFReadPatchJournal();
   return reading;
 }
 
@@ -415,6 +428,7 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   NSDictionary *_packages;
   NSDictionary<NSString *, NSString *> *_versions;
   NSDictionary<NSString *, NSString *> *_systemVersions;
+  NSDictionary *_patchJournal;
   FFMeasuring *_job;
   NSString *_wantedList;
   NSString *_wantedGroup;
@@ -503,6 +517,24 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
   return _systemVersions[identifier];
 }
 
+- (BOOL)patchIsInstalled:(FFPatch *)patch {
+  return FFPatchIsInstalled(_patchJournal, patch);
+}
+
+- (BOOL)patchAwaitsRestart:(FFPatch *)patch {
+  return FFPatchAwaitsRestart(_patchJournal, patch);
+}
+
+- (NSArray<FFPatch *> *)pendingPatches {
+  NSMutableArray<FFPatch *> *pending = [NSMutableArray new];
+  for (FFPatch *patch in _patches) {
+    if (!FFPatchIsInstalled(_patchJournal, patch)) {
+      [pending addObject:patch];
+    }
+  }
+  return pending;
+}
+
 - (void)refresh {
   if (_checking) {
     _again = YES;
@@ -563,8 +595,11 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
               !FFSame(_waiting, reading.waiting) || !FFSame(_missing, reading.missing) ||
               _lifted != lifted || !FFSame(_liftedAt, lift[@"at"]) ||
               !FFSame(_packages, lift[@"packages"]) || !FFSame(_versions, reading.versions) ||
-              !FFSame(_systemVersions, reading.systemVersions);
+              !FFSame(_systemVersions, reading.systemVersions) ||
+              !FFSame(_patchJournal, reading.patchJournal);
     _groups = reading.groups;
+    _patches = reading.patches;
+    _patchJournal = reading.patchJournal;
     _components = reading.components;
     _dependencies = reading.dependencies;
     _versions = reading.versions;
@@ -676,6 +711,14 @@ static FFReading *FFRead(BOOL whole, void (^report)(NSString *doing, float part)
     NSUInteger done = FFNumber(_progress[@"done"]);
     NSUInteger total = FFNumber(_progress[@"total"]);
     *part = total > 0 ? (float)done / (float)total : 0;
+    if ([_progress[@"list"] isEqual:FFListPatches]) {
+      return [NSString stringWithFormat:@"%@ %@, %lu of %lu",
+                                        [_progress[@"verb"] isEqual:FFVerbInstall]
+                                          ? @"Installing"
+                                          : @"Putting back",
+                                        _progress[@"current"], (unsigned long)MIN(done + 1, total),
+                                        (unsigned long)total];
+    }
     return [NSString stringWithFormat:@"%@ %lu of %lu",
                                       [_progress[@"verb"] isEqual:FFVerbRemove] ? @"Removing"
                                                                                 : @"Putting back",

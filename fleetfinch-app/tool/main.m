@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 
 #import "FFCleaner.h"
+#import "FFPatcher.h"
 #import "FFStayJoined.h"
 
 static NSString *const FFAppInfo = @"/Applications/FleetFinch.app/Info.plist";
@@ -25,6 +26,16 @@ static void FFUsage(void) {
          "                                   kept are whole, and what a removal would refuse\n"
          "  fleetfinch cydia remove          take over what is kept, then remove Cydia\n"
          "  fleetfinch cydia restore         put Cydia back\n"
+         "  fleetfinch patches status        the upgrades that came with the app, in the order\n"
+         "                                   they are installed, and which are installed\n"
+         "  fleetfinch patches check         whether what the installed upgrades put down is\n"
+         "                                   still in place\n"
+         "  fleetfinch patches install [NAME ...]\n"
+         "                                   install the upgrades not yet installed, one at a\n"
+         "                                   time, keeping what each one replaces\n"
+         "  fleetfinch patches undo [NAME ...]\n"
+         "                                   put back what the upgrades replaced, the last\n"
+         "                                   one first\n"
          "  fleetfinch serve                 do what the app asked for (launchd does this)\n"
          "  fleetfinch keep-reachable        ask Wi-Fi to stay joined while the device sleeps,\n"
          "                                   so that it still answers (launchd does this)\n"
@@ -45,6 +56,10 @@ int main(int argc, char **argv) {
     if ([verb isEqualToString:@"cydia"]) {
       [arguments removeObjectAtIndex:0];
       return FFCydiaCommand(arguments);
+    }
+    if ([verb isEqualToString:@"patches"]) {
+      [arguments removeObjectAtIndex:0];
+      return FFPatchesCommand(arguments);
     }
     if ([verb isEqualToString:@"serve"]) {
       return FFServe();

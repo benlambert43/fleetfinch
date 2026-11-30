@@ -16,6 +16,8 @@
 #import "FFCopy.h"
 #import "FFHealth.h"
 #import "FFLift.h"
+#import "FFPatcher.h"
+#import "FFPatches.h"
 #import "FFRecords.h"
 #import "FFStayJoined.h"
 
@@ -61,9 +63,7 @@ static NSString *const FFAppInfoPath = @"/Applications/FleetFinch.app/Info.plist
 static BOOL FFQuiet = NO;
 static NSString *FFWorkingList = @"stock";
 
-static void FFSay(NSString *format, ...) NS_FORMAT_FUNCTION(1, 2);
-
-static void FFSay(NSString *format, ...) {
+void FFSay(NSString *format, ...) {
   va_list arguments;
   va_start(arguments, format);
   NSString *message = [[NSString alloc] initWithFormat:format arguments:arguments];
@@ -411,7 +411,7 @@ static int FFLock(void) {
   return handle;
 }
 
-static void FFProgress(NSDictionary *progress) {
+void FFProgress(NSDictionary *progress) {
   [progress writeToFile:FFProgressPath atomically:YES];
   chmod(FFProgressPath.fileSystemRepresentation, 0644);
   notify_post(FFCleanupChanged.UTF8String);
@@ -579,7 +579,7 @@ static NSArray<NSString *> *FFOrphanServices(void) {
 
 static void FFFinish(NSString *verb, NSString *result, NSArray<NSString *> *problems);
 
-static BOOL FFMakeSystemVolumeWritable(void) {
+BOOL FFMakeSystemVolumeWritable(void) {
   if (FFSystemVolumeWritable()) {
     return YES;
   }
@@ -1096,7 +1096,13 @@ static void FFHandleRequests(void) {
         }
       }
       BOOL cydia = [request[FFListKey] isEqual:FFListCydia];
-      if ([verb isEqual:FFVerbRemove]) {
+      if ([request[FFListKey] isEqual:FFListPatches]) {
+        if ([verb isEqual:FFVerbInstall]) {
+          FFInstallPatches(words);
+        } else if ([verb isEqual:FFVerbUndo]) {
+          FFUndoPatches(words);
+        }
+      } else if ([verb isEqual:FFVerbRemove]) {
         cydia ? FFRemoveCydia() : FFRemove(words);
       } else if ([verb isEqual:FFVerbRestore]) {
         cydia ? FFRestoreCydia() : FFRestore(words);
@@ -1113,10 +1119,10 @@ static void FFWait(unsigned seconds) {
 }
 
 static void FFAfterRestart(void) {
-  if (FFOnTrial(FFJournal()).count == 0) {
+  if (FFOnTrial(FFJournal()).count == 0 && !FFPatchesAreOnTrial()) {
     return;
   }
-  FFSay(@"The device restarted with removals that had not been through a restart. Checking "
+  FFSay(@"The device restarted with changes that had not been through a restart. Checking "
         @"that it can still be reached.");
   FFWait(FFTrialFirst);
   NSString *missing = nil;
@@ -1128,13 +1134,24 @@ static void FFAfterRestart(void) {
     for (NSMutableDictionary *batch in waiting) {
       missing = missing ?: FFReachMissing(batch[@"reach"], now);
     }
+    NSDictionary *patched = FFPatchTrialReach();
+    if (patched != nil) {
+      missing = missing ?: FFReachMissing(patched, now);
+    }
     if (missing == nil) {
       for (NSMutableDictionary *batch in waiting) {
         batch[@"survived"] = [NSDate date];
       }
-      FFWriteJournal(journal);
-      FFSay(@"The device restarted with batch %@ removed and can still be reached: %@.",
-            [[waiting valueForKey:@"id"] componentsJoinedByString:@", "], FFReachSentence(now));
+      if (waiting.count > 0) {
+        FFWriteJournal(journal);
+        FFSay(@"The device restarted with batch %@ removed and can still be reached: %@.",
+              [[waiting valueForKey:@"id"] componentsJoinedByString:@", "], FFReachSentence(now));
+      }
+      if (patched != nil) {
+        FFSay(@"The device restarted with %@ installed and can still be reached: %@.",
+              FFPatchTrialNames(), FFReachSentence(now));
+        FFMarkPatchesSurvived();
+      }
       notify_post(FFCleanupChanged.UTF8String);
       return;
     }
@@ -1142,7 +1159,7 @@ static void FFAfterRestart(void) {
   }
   NSMutableDictionary *journal = FFJournal();
   NSArray<NSMutableDictionary *> *failed = FFOnTrial(journal);
-  NSDictionary *before = failed.firstObject[@"reach"];
+  NSDictionary *before = failed.firstObject[@"reach"] ?: FFPatchTrialReach();
   NSMutableArray<NSString *> *paths = [NSMutableArray new];
   BOOL restarted = NO;
   for (NSMutableDictionary *batch in failed.reverseObjectEnumerator) {
@@ -1153,11 +1170,12 @@ static void FFAfterRestart(void) {
   FFWriteJournal(journal);
   NSString *why = [@"by itself, because after a restart " stringByAppendingString:missing];
   NSMutableArray<NSString *> *problems = [NSMutableArray new];
+  NSUInteger unpatched = FFUndoPatchesOnTrial(why, problems);
   FFReturnRecordsBefore(paths);
   NSUInteger restored = FFRestorePaths(paths, why, problems);
   FFSettleCydia();
   FFFinish(FFVerbRestore,
-           [NSString stringWithFormat:@"Put %@ back %@.", FFThings(restored), why],
+           [NSString stringWithFormat:@"Put %@ back %@.", FFThings(restored + unpatched), why],
            problems);
   FFWait(FFSettle);
   if (FFReachMissing(before, FFReach()) != nil && !restarted) {
@@ -1220,6 +1238,7 @@ int FFServe(void) {
   IOPMAssertionID awake = 0;
   IOPMAssertionCreateWithName(CFSTR("NoIdleSleepAssertion"), FFAssertionOn,
                               CFSTR("com.fleetfinch.app.cleanup"), &awake);
+  FFSettleUnfinishedPatches();
   FFHandleRequests();
   FFAfterRestart();
   FFHandleRequests();
@@ -1228,9 +1247,7 @@ int FFServe(void) {
   return 0;
 }
 
-static int FFDo(NSString *list, NSString *verb, NSArray<NSString *> *words) {
-  BOOL removing = [verb isEqualToString:FFVerbRemove];
-  BOOL cydia = [list isEqualToString:FFListCydia];
+int FFHandOver(NSString *list, NSString *verb, NSArray<NSString *> *words, int (^here)(void)) {
   int asked = FFAskHelper(list, verb, words);
   if (asked >= 0) {
     return asked;
@@ -1245,15 +1262,21 @@ static int FFDo(NSString *list, NSString *verb, NSArray<NSString *> *words) {
   IOPMAssertionID awake = 0;
   IOPMAssertionCreateWithName(CFSTR("NoIdleSleepAssertion"), FFAssertionOn,
                               CFSTR("com.fleetfinch.app.cleanup"), &awake);
-  int result = 0;
-  if (cydia) {
-    result = removing ? FFRemoveCydia() : FFRestoreCydia();
-  } else {
-    result = removing ? FFRemove(words) : FFRestore(words);
-  }
+  int result = here();
   IOPMAssertionRelease(awake);
   close(lock);
   return result;
+}
+
+static int FFDo(NSString *list, NSString *verb, NSArray<NSString *> *words) {
+  BOOL removing = [verb isEqualToString:FFVerbRemove];
+  BOOL cydia = [list isEqualToString:FFListCydia];
+  return FFHandOver(list, verb, words, ^int {
+    if (cydia) {
+      return removing ? FFRemoveCydia() : FFRestoreCydia();
+    }
+    return removing ? FFRemove(words) : FFRestore(words);
+  });
 }
 
 int FFCleanupCommand(NSArray<NSString *> *arguments) {

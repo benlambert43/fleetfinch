@@ -14,7 +14,7 @@ include $(THEOS)/makefiles/common.mk
 TOOL_NAME = fleetfinch
 fleetfinch_FILES = $(wildcard tool/*.m) $(wildcard shared/*.m)
 fleetfinch_CFLAGS = -fobjc-arc -Ishared -Itool
-fleetfinch_FRAMEWORKS = Foundation CoreFoundation IOKit MobileCoreServices
+fleetfinch_FRAMEWORKS = Foundation CoreFoundation IOKit MobileCoreServices Security
 fleetfinch_PRIVATE_FRAMEWORKS = MobileWiFi
 fleetfinch_CODESIGN_FLAGS = -Stool/entitlements.plist
 fleetfinch_INSTALL_PATH = /usr/bin

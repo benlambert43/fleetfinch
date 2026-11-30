@@ -21,12 +21,12 @@ The package also installs a root helper, `/usr/bin/fleetfinch`, built from `tool
 
 The app opens on a tab bar with four screens. Stock Apps and Services, Cydia and the chart behind Apply patches under Utilities are real; every other feature is a placeholder for now: its row opens a page that says what it will do and that it is coming soon.
 
-| Tab       | Source                        | What it will hold                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home      | `app/FFHomeController.m`      | The device's name, model and iOS version, which are real                                                                                                                                                                                                                                                                                                                                          |
-| Utilities | `app/FFUtilitiesController.m` | A summary of what has been removed and patched, of which the stock apps and services line and the Cydia line are real, then the stock apps and services cleanup and the Cydia removal, which are real too. Last comes Patches with one row, Apply patches, which opens the chart of the packages the kept parts depend on. Applying a patch, such as for certificates or Safari, is not built yet |
-| Apps      | `app/FFAppsController.m`      | The app store's apps, tools and extensions, and what has been installed from it                                                                                                                                                                                                                                                                                                                   |
-| Settings  | `app/FFSettingsController.m`  | The settings the stock Settings app does not have, and the app's version and build, which are real                                                                                                                                                                                                                                                                                                |
+| Tab       | Source                        | What it will hold                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home      | `app/FFHomeController.m`      | The device's name, model and iOS version, which are real                                                                                                                                                                                                                                                                                                                                                                  |
+| Utilities | `app/FFUtilitiesController.m` | A summary of what has been removed and patched, of which the stock apps and services line and the Cydia line are real, then the stock apps and services cleanup and the Cydia removal, which are real too. Last comes Patches with one row, Apply patches, which opens the chart of the packages the kept parts depend on. Its button installs the upgrades that come with the app; the first, for certificates, is built |
+| Apps      | `app/FFAppsController.m`      | The app store's apps, tools and extensions, and what has been installed from it                                                                                                                                                                                                                                                                                                                                           |
+| Settings  | `app/FFSettingsController.m`  | The settings the stock Settings app does not have, and the app's version and build, which are real                                                                                                                                                                                                                                                                                                                        |
 
 Every screen is a grouped list built by `app/FFListController.m`: a screen returns its sections from `buildSections`, each with a header, rows and a footer. A row with an `about` text opens `app/FFPlaceholderController.m`, a row with an `action` runs it when tapped, and a button row is drawn in the tint color, or in red when it removes something. Rows are one line each, title on the left and value on the right, so they keep their height at iPhone width on iOS 9. A long section can hand out its rows one at a time through `rowAt`, so a group of 2,198 things builds only the rows on screen. A section with `widths` is a chart: each of its rows gives `columns`, which `app/FFChartCell.m` draws side by side with text that wraps, and `narrowWidths` takes the place of `widths` where the chart has less than 500 points across. `app/FFTheme.m` holds the tint color and draws the tab icons.
 
@@ -307,7 +307,7 @@ Not tested: Cydia itself after a put-back, which was not opened; the helper putt
 
 ## Patches
 
-Apply patches under Utilities (`app/FFPatchesController.m`) opens a chart of the packages that the four kept parts depend on: the iocaste untether, OpenSSH, the shell with its commands, and the package tool. It is the stock of what a patch will have to upgrade. A second chart under it, Rest of the System, lists the same four things for what else the system volume holds. The button at the top right, Install all upgrades, does nothing yet.
+Apply patches under Utilities (`app/FFPatchesController.m`) opens a chart of the packages that the four kept parts depend on: the iocaste untether, OpenSSH, the shell with its commands, and the package tool. It is the stock of what a patch will have to upgrade. A second chart under it, Rest of the System, lists the same four things for what else the system volume holds. The button at the top right, Install all upgrades, installs the upgrades that came with the app, one at a time, and a section above the charts lists them with their state: see Bundled upgrades below.
 
 | Column                          | Where it comes from                                                                                                |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -386,7 +386,7 @@ Apple's own parts of iOS have no releases of their own. They change only with iO
 | iOS                   | 9.3.5            | on the device | everything                                            | 9.3.5          | `api.ipsw.me`, the newest Apple signs for `iPad2,1` |
 | Safari                | 9.0              | on the device | Safari                                                | 27.2           | Apple's Safari release notes                        |
 | WebKit                | 601.1.46         | recorded      | shell, Fleet Finch, Finch Logs, Safari, Settings, iOS | 625.2.8        | the same notes, which give Safari 27.2 as 20625.2.8 |
-| Root certificates     | 2015111600       | on the device | everything but the package tool                       | 2025082000     | `support.apple.com/en-us/103272`                    |
+| Root certificates     | 2015111600       | on the device | everything but the package tool                       | 2026040100     | Apple's published certificate source, see Upgrade 1 |
 | Time zone data        | 2016e            | on the device | everything                                            | 2026f          | `data.iana.org/time-zones/tzdb/version`             |
 | zlib                  | 1.2.5            | recorded      | everything                                            | 1.4            | `github.com/madler/zlib`                            |
 | bzip2                 | 1.0.6            | recorded      | everything                                            | 1.0.8          | `sourceware.org/pub/bzip2`                          |
@@ -419,13 +419,92 @@ Left out, because nothing on the device says which release of their project they
 - HTML Tidy, whose release here is named by its date, 31 October 2006, where today's is 5.8.0;
 - copies of other projects' code inside Apple's frameworks, such as the libpng and libtiff in ImageIO and the zlib in `libcompression`.
 
-Three more things the look-ups showed. 9.3.5 is still the newest iOS that Apple signs for this model, so the iOS row cannot move. Apple's own page gives 2015111600 as the certificate list of iOS 9, the one on the device, and 2025082000 as today's. And ICU 55.1 carries Unicode 7.0 and its own copy of the time zone rules, 2016e as well.
+Three more things the look-ups showed. 9.3.5 is still the newest iOS that Apple signs for this model, so the iOS row cannot move. Apple's own page gives 2015111600 as the certificate list of iOS 9, the one on the device, and 2025082000 as the newest it lists. The source Apple publishes for its newest systems carries a later one, 2026040100, which is what the chart shows as current and what the first upgrade installs. And ICU 55.1 carries Unicode 7.0 and its own copy of the time zone rules, 2016e as well.
 
 ### Keeping the list current
 
 `Dependencies.plist` has the date of the look-up in `checked` and one entry for each package: `id`, `current`, `needs`, and `successor` where the software goes by another name now. The order of the entries is the order of the rows. To bring it up to date, look up each package at the place the table above names, change `current` and set `checked` to the day. The parts and which packages they are made of come from `Cydia.plist`, so they are not repeated here.
 
 The second chart is the `system` entry of the same file: the `model` and `build` its recorded versions were read on, `apps`, the nine names that Everything stands for, and `items`. An item has `id`, `current` and `users`, and says where its version comes from: `plist` and `key` for a value in a property list on the device, `file` for the first line of a file, `recorded` for a version that holds for that build of iOS, or none of these for a package that dpkg lists. The current versions of the three Finch packages are written there by hand and have to follow their `control` files.
+
+### Bundled upgrades
+
+The upgrades come with the app. They are in `app/Resources/Patches`, which the package installs as `/Applications/FleetFinch.app/Patches`:
+
+| Path                  | What it is                                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `Patches.plist`       | The folders of the upgrades, in the order they are installed                                                            |
+| `NN-name/patch.plist` | One upgrade: `id`, `title`, `version`, `about`, `source`, its `files`, the programs to end afterwards, and its `checks` |
+| `NN-name/files/`      | The new files, laid out by the path each one is installed at                                                            |
+
+Each entry of `files` has the `path` on the device and the file's `mode`, `size` and `sha256`. `restarts` names programs that are ended once the files are in place, so that they start again and read them. The folder holds one upgrade so far.
+
+Install all upgrades asks first and then writes a request for the helper, as the cleanup does. `shared/FFPatches.m` reads the folder for the app and the helper, and `tool/FFPatcher.m` does the work. The helper takes the upgrades that are not installed yet strictly one at a time, in the order of `Patches.plist`, and stops at the first that fails. For one upgrade it:
+
+1. Checks that every file that came with the app has the checksum the upgrade lists, that the system volume can be written and that it has room.
+2. Writes the upgrade into `/private/var/FleetFinch/patches.plist` before its first change, with what the device could be reached by at that moment.
+3. Takes the files in the order they are listed. It copies the file it is about to replace to `/private/var/FleetFinch/Patched/<id>/<version>`, under the path it had, and compares the copy. Then it writes the new file beside the old one, checks its checksum and renames it into place, so that a program which has the old file open keeps it.
+4. Ends the programs named in `restarts` and runs the `checks`. There is one kind of check so far, `trust-store`, which asks iOS what version of its trusted certificates it has loaded.
+5. Marks the upgrade as installed. If any step failed, it puts back what the upgrade had changed and says why.
+
+An installed upgrade is on trial until the device has been restarted. At the next start the helper checks what it checks after a removal (After a restart, above), and puts the upgrade back by itself if the device cannot be reached. An upgrade that a restart cut short is put back when the helper next starts.
+
+The page lists the upgrades above the charts as Not installed, as Installed, on trial until a restart, or as Installed. It has no button that puts an upgrade back; the helper's command does that.
+
+| Command                                 | What it does                                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------- |
+| `fleetfinch patches status`             | The upgrades that came with the app, in order, and which of them are installed        |
+| `fleetfinch patches check`              | Whether the files of the installed upgrades are still the ones they put there         |
+| `fleetfinch patches install [NAME ...]` | Installs those not installed yet, or the ones named; the work is handed to the helper |
+| `fleetfinch patches undo [NAME ...]`    | Puts back what they replaced, the last one first, or what the ones named replaced     |
+
+### Upgrade 1: root certificates
+
+`01-root-certificates` takes the Root certificates row from 2015111600 to 2026040100. It is data only; nothing in it is compiled.
+
+iOS 9 keeps the certificates it trusts in `/System/Library/Security/Certificates.bundle`, and `securityd` reads them once, when it starts. It checks a signature only on a replacement that was downloaded, which this device never had, and none on the bundle itself, so new files there count from the next start of `securityd`. Apple publishes the source of its trust store, the certificates and the tool that writes these files, at `github.com/apple-oss-distributions/security_certificates`. The upgrade is made from the tag `security_certificates-55349.120.10`, whose store is version 2026040100.
+
+| File                               | What the upgrade puts there                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `certsTable.data`                  | The 158 certificates of the tag's `certificates/roots`, each as two lengths, the certificate, and padding to eight |
+| `certsIndex.data`                  | For each of them the SHA-1 of its subject, normalized the way iOS does it, and where its record starts             |
+| `EVRoots.plist`                    | For each of 33 extended validation policies, which of 75 roots may anchor it                                       |
+| `TrustedCTLogs.plist`              | The 57 certificate transparency logs Apple accepts, written the way its own script writes them                     |
+| `AssetVersion.plist`, `Info.plist` | The version, which the chart reads                                                                                 |
+| `/private/etc/ssl/cert.pem`        | 146 of the same roots as one bundle for OpenSSL, which had no certificates at all; this file is new                |
+
+Against the store the device had, 68 roots stay, 90 are new and 121 go, and Apple has moved every one of the 121 to its `removed` folder. The lists of blocked and distrusted keys, the allow list, the escrow certificates and `TrustStore.html`, a printed list that nothing reads, are left as they were: Apple's source no longer carries them.
+
+What this upgrade cannot do on iOS 9:
+
+- Apple limits 11 of the 158, its own platform roots, to named uses of its own. The store of iOS 9 has no way to say that, so there they are trusted like any other root. They are left out of the bundle for OpenSSL, and so is the one certificate in the list that is not a root.
+- The certificates in the user's own trust settings are not touched. The jailbreak's set-up put 32 there on the test device. Thirty are in the new list anyway; two, GeoTrust Primary Certification Authority and its G3, are not, and stay trusted until they are taken out there.
+- Apple's secure connections stay at TLS 1.2 with the cipher suites of iOS 9. That code is inside the shared library cache.
+
+The files were written by a script that is kept with the test tooling, outside this repository. It was first made to write the device's old table again from the device's own certificates, which came out byte for byte the same. iOS's own function for a certificate's normalized subject gave the same hash as the script for all 279 certificates involved.
+
+### The upgrades to come
+
+The order was worked out on 2026-11-29 from what each thing links against. Something a program only runs, such as the shell, is met by the version already installed, so it does not force an order. Only the first upgrade exists.
+
+| Step     | Upgrade                                                      | To                                    | Needs first         |
+| -------- | ------------------------------------------------------------ | ------------------------------------- | ------------------- |
+| 1        | Root certificates                                            | 2026040100                            | nothing             |
+| 2        | zlib                                                         | 1.4                                   | nothing             |
+| 3        | OpenSSL                                                      | 4.1.0                                 | step 1              |
+| 4        | OpenSSH                                                      | 10.6p2                                | steps 2 and 3       |
+| 5 to 7   | ncurses, readline, bash                                      | 6.6, 8.3, 5.3.20                      | each the one before |
+| 8 to 11  | bzip2, XZ Utils in place of lzma, gzip, tar                  | 1.0.8, 5.8.4, 1.15, 1.35              | nothing             |
+| 12 to 17 | coreutils, sed, grep, findutils, diffutils, debianutils      | 9.12, 4.10, 3.12, 4.11.0, 3.12, 5.24  | nothing             |
+| 18       | dpkg, with libmd                                             | 1.23.12                               | steps 2, 8 and 9    |
+| 19 to 23 | OpenPAM, pam-modules, system-cmds, shell-cmds, uikittools-ng | 35, 217.100.6, 1042.120.1, 329, 2.1.8 | OpenPAM for two     |
+| any time | Time zone data                                               | 2026f                                 | nothing             |
+
+Eleven rows of the second chart cannot be upgraded by putting a file in place: zlib, bzip2, XZ Utils, libarchive, libiconv, ncurses, SQLite, libxml2, libxslt, ICU and libpcap are inside the shared library cache, which iOS loads before any file of the same name. The steps above build their own copies of the ones they need. Safari and WebKit have no upgrade to make, and `ppp` is Apple's own version of it, which only iOS uses.
+
+### An update system, later
+
+The upgrades are a snapshot. They bring a device to the versions the charts name on the day the app was built, and a newer upgrade reaches a device only inside a newer build of Fleet Finch. Still to be built is an update system that delivers new and changed upgrades to devices by itself. It will need a place the device fetches the index and the upgrade folders from, a signature on them that the helper checks before it installs anything, the same folder format, so that what is downloaded is installed by the code that installs what is bundled, and versions in the index, so that a device asks only for what is newer than `patches.plist` records. The look-ups behind the Current version column, done by hand today, belong to it as well.
 
 ### What it was tested on
 
@@ -440,4 +519,14 @@ Tested on the iPad 2 on iOS 9.3.5 with Cydia removed.
 
 - A build whose list named another build of iOS showed Not checked for each of the 14 recorded versions, highlighted none of them, and said in the footer which build the device runs. The versions read from the device, iOS, Safari, the certificates, the time zone data and the three packages, were unchanged.
 
-Not tested: a device where Cydia is still installed, a real touch on the button, another jailbreak, where the packages may differ and a row would read Not installed, and another model or build of iOS, where which app needs what has not been worked out.
+The first upgrade and the installer, on 2026-11-29:
+
+- A throwaway program asked iOS about each of 279 certificates by itself: the 189 of the old store, the 158 of the new one and the 32 in the user's trust settings. Before the upgrade the 189 and the 32 were trusted, and 71 of the 90 new roots were not. After it all 158 were trusted, and of the 121 that went, 115 were not; two still were through the user's settings and four through a newer issue of the same root in the list.
+- A second one opened secure connections from the iPad to 30 hosts. With the upgrade 26 real sites verified and four with deliberately broken certificates were refused. Without it three of the 26, `www.ssl.com`, `www.harica.gr` and `www.buypass.com`, were refused too.
+- `fleetfinch patches install` and Install all upgrades in the app each installed it in about twelve seconds, five of them spent waiting for `securityd`, which had to be ended with `SIGKILL`. The button asked first, said what was installed, and pressed again said there was nothing to install.
+- `fleetfinch patches undo` put the six replaced files back byte for byte, with their modes and owners, removed `cert.pem` and its own copies, and the first program then printed exactly what it had printed before the upgrade.
+- After a restart `securityd` reported 2026040100, both programs gave the same answers as before it, and the helper's check passed and took the upgrade off trial.
+- The package's `Patches` folder was compared with the source after a build: the same files.
+- What Finch Logs recorded during each step is in `patch-log.txt` here, which git ignores. Its warnings were ones the same start shows without the upgrade, lines `securityd` writes when it is asked about an untrusted certificate, and three lines about an extension in a revocation answer.
+
+Not tested: an upgrade that fails part of the way, the put-back after a restart that leaves the device unreachable, a device where Cydia is still installed, a real touch on the button, another jailbreak, where the packages may differ and a row would read Not installed, and another model or build of iOS, where which app needs what has not been worked out.
