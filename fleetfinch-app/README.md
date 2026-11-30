@@ -28,7 +28,30 @@ The app opens on a tab bar with four screens. Stock Apps and Services and Cydia 
 | Apps      | `app/FFAppsController.m`      | The app store's apps, tools and extensions, and what has been installed from it                                                                                                                                                                                                                                                                                      |
 | Settings  | `app/FFSettingsController.m`  | The settings the stock Settings app does not have, and the app's version and build, which are real                                                                                                                                                                                                                                                                   |
 
-Every screen is a grouped list built by `app/FFListController.m`: a screen returns its sections from `buildSections`, each with a header, rows and a footer. A row with an `about` text opens `app/FFPlaceholderController.m`, a row with an `action` runs it when tapped, and a button row is drawn in the tint color, or in red when it removes something. Rows are one line each, title on the left and value on the right, so they keep their height at iPhone width on iOS 9. `app/FFTheme.m` holds the tint color and draws the tab icons.
+Every screen is a grouped list built by `app/FFListController.m`: a screen returns its sections from `buildSections`, each with a header, rows and a footer. A row with an `about` text opens `app/FFPlaceholderController.m`, a row with an `action` runs it when tapped, and a button row is drawn in the tint color, or in red when it removes something. Rows are one line each, title on the left and value on the right, so they keep their height at iPhone width on iOS 9. A long section can hand out its rows one at a time through `rowAt`, so a group of 2,198 things builds only the rows on screen. `app/FFTheme.m` holds the tint color and draws the tab icons.
+
+### Loading and the progress strip
+
+No page reads the file system when it opens. `app/FFStore.m` holds what the pages show: which listed things are installed, removed or not there, the space each takes, and what the helper last reported. It reads all of it on background queues and gives the main thread finished results, and a page draws what the store holds at that moment. A value that is not known yet reads Checking.
+
+- The store checks both lists when the app starts, each time Utilities, Stock Apps and Services or Cydia has finished opening, when the app comes back to the foreground, and when the helper posts its notification. While the helper runs it reads only the helper's progress.
+- Sizes are the slow part. They are measured only after a page that shows them has finished opening, the group on screen first, and they are kept: a later visit shows them at once. A size is measured again when its thing changes state, after every run of the helper, and for things still installed when the app comes back to the foreground.
+- When the store changes, the page on screen fills in its rows in place as long as the list keeps its shape, so the table is not reloaded under a finger while values arrive. A page that is not on screen is redrawn when it comes back.
+
+While the app checks, measures, or the helper removes or puts back, a strip above the tab bar says what is being done, over a progress bar: Checking what is installed, Measuring with the name of the group, or Removing 1600 of 4075. It shows on whichever page is open once the work has lasted 0.3 seconds, fills up when the work ends and then leaves. The strip is the navigation toolbar, so a list makes room for it, and a page that was scrolled to its end stays there.
+
+Measured on an iPad 2 with the whole stock list and Cydia removed, as the time the app holds the main thread before a page moves:
+
+| Page                                           | Before       | Now        |
+| ---------------------------------------------- | ------------ | ---------- |
+| Utilities, the first time after the app starts | 3.6 s        | 3 ms       |
+| Utilities, every later time                    | 0.7 to 1.5 s | 1 ms       |
+| Stock Apps and Services                        | 0.8 s        | 5 ms       |
+| Back to Stock Apps and Services from a group   | 1.2 to 1.4 s | under 1 ms |
+| Translations, a group of 2,198 things          | 0.8 s        | 2 ms       |
+| Cydia                                          | 0.12 s       | 6 ms       |
+
+On top of that comes what iOS takes to draw the first screen of rows: 0.06 seconds for a page with one row, 0.11 to 0.15 for a full one. The work itself did not get shorter, it moved: the first check after a start takes 1 to 3 seconds and measuring the 4,075 copies of the stock list about 15, both in the background with the strip showing.
 
 The icon is the finch on its branch, from `assets/finch.png` at the top of the repository, on a white a shade warmer than pure white, `#FFFCF7`. The launch images show the same finch in the middle of the screen on the same white. [Artwork](../README.md#artwork) in the main README says how the files in `app/Resources` are made.
 
@@ -40,7 +63,7 @@ The page shows what is removed and what is still installed with the space each t
 
 ### How a removal is made
 
-The app runs as `mobile` and cannot change the system volume. It writes a request file into `/private/var/mobile/Library/FleetFinch/Requests`, and launchd, which watches that folder, starts `fleetfinch serve` as root. The helper posts `com.fleetfinch.app.cleanup.changed` as it goes and the page follows it through `/private/var/FleetFinch/progress.plist`.
+The app runs as `mobile` and cannot change the system volume. It writes a request file into `/private/var/mobile/Library/FleetFinch/Requests`, and launchd, which watches that folder, starts `fleetfinch serve` as root. The helper posts `com.fleetfinch.app.cleanup.changed` as it goes and the app follows it through `/private/var/FleetFinch/progress.plist`, which the pages and the progress strip both show.
 
 For each thing on the list the helper:
 

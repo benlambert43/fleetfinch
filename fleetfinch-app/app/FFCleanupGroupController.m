@@ -1,8 +1,7 @@
 #import "FFCleanupGroupController.h"
 
-#import <notify.h>
-
 #import "FFCleanup.h"
+#import "FFStore.h"
 
 static NSString *const FFServiceExtension = @"plist";
 static NSString *const FFVendorPrefix = @"com.apple.";
@@ -17,36 +16,20 @@ static NSString *FFShownName(NSString *path) {
 
 @implementation FFCleanupGroupController {
   FFCleanupGroup *_group;
-  NSDictionary<NSString *, NSNumber *> *_sizes;
-  int _token;
 }
 
 - (instancetype)initWithGroup:(FFCleanupGroup *)group {
   self = [super init];
   if (self) {
     _group = group;
-    _token = NOTIFY_TOKEN_INVALID;
     self.title = group.title;
   }
   return self;
 }
 
-- (void)dealloc {
-  if (_token != NOTIFY_TOKEN_INVALID) {
-    notify_cancel(_token);
-  }
-}
-
-- (void)viewDidLoad {
-  [super viewDidLoad];
-  __weak FFCleanupGroupController *weak = self;
-  notify_register_dispatch(FFCleanupChanged.UTF8String, &_token, dispatch_get_main_queue(),
-                           ^(int token) {
-                             [weak reload];
-                             if (![FFReadProgress()[@"running"] boolValue]) {
-                               [weak measure];
-                             }
-                           });
+- (void)viewDidAppear:(BOOL)animated {
+  [super viewDidAppear:animated];
+  [[FFStore shared] measureList:_group.list first:_group.identifier];
 }
 
 - (void)ask:(NSString *)verb title:(NSString *)title message:(NSString *)message {
@@ -66,51 +49,32 @@ static NSString *FFShownName(NSString *path) {
   [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (void)viewWillAppear:(BOOL)animated {
-  [super viewWillAppear:animated];
-  [self reload];
-  [self measure];
-}
-
-- (void)measure {
-  FFCleanupGroup *group = _group;
-  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-    NSMutableDictionary<NSString *, NSNumber *> *sizes = [NSMutableDictionary new];
-    for (NSString *path in group.paths) {
-      FFItemState state = FFStateOfPath(path);
-      if (state != FFItemAbsent) {
-        NSString *where = state == FFItemRemoved ? FFKeptPath(path) : path;
-        sizes[path] = @(FFSpaceTaken(where, NULL, NULL));
-      }
-    }
-    dispatch_async(dispatch_get_main_queue(), ^{
-      self->_sizes = sizes;
-      [self reload];
-    });
-  });
-}
-
 - (NSArray<FFSection *> *)buildSections {
-  NSMutableArray<FFRow *> *rows = [NSMutableArray new];
-  NSUInteger present = 0;
-  NSUInteger removed = 0;
-  for (NSString *path in _group.paths) {
-    FFItemState state = FFStateOfPath(path);
+  FFStore *store = [FFStore shared];
+  FFListStatus *status = [store statusOfList:_group.list];
+  FFCleanupCount *count = [status countOfGroup:_group.identifier];
+  BOOL whole = [_group.list isEqualToString:FFListCydia];
+  NSUInteger present = count.present;
+  NSUInteger removed = count.removed;
+  NSArray<NSString *> *paths = _group.paths;
+  FFRow * (^rowAt)(NSUInteger) = ^(NSUInteger index) {
+    NSString *path = paths[index];
+    FFItemState state = [status stateOfPath:path];
     NSString *said = state == FFItemPresent ? @"Installed"
                                             : (state == FFItemRemoved ? @"Removed" : @"Not here");
-    NSNumber *size = _sizes[path];
+    NSNumber *size = [status sizeOfPath:path];
     if (size != nil && state != FFItemAbsent) {
       said = [NSString stringWithFormat:@"%@, %@", said, FFFormatBytes(size.unsignedLongLongValue)];
     }
-    BOOL whole = [_group.list isEqualToString:FFListCydia];
-    [rows addObject:[FFRow rowWithTitle:whole ? path : FFShownName(path) detail:said]];
-    present += state == FFItemPresent ? 1 : 0;
-    removed += state == FFItemRemoved ? 1 : 0;
-  }
+    return [FFRow rowWithTitle:whole ? path : FFShownName(path)
+                        detail:status != nil ? said : @"Checking"];
+  };
   NSMutableArray<FFRow *> *actions = [NSMutableArray new];
   __weak FFCleanupGroupController *weak = self;
-  NSDictionary *progress = FFReadProgress();
-  if ([_group.list isEqualToString:FFListCydia]) {
+  NSDictionary *progress = store.progress;
+  if (status == nil) {
+    [actions addObject:[FFRow rowWithTitle:@"Working" detail:@"Checking"]];
+  } else if (whole) {
     NSString *state = present > 0 ? (removed > 0 ? @"Partly removed" : @"Installed")
                                   : (removed > 0 ? @"Removed, a copy is kept" : @"Not here");
     [actions addObject:[FFRow rowWithTitle:@"With Cydia" detail:state]];
@@ -142,7 +106,10 @@ static NSString *FFShownName(NSString *path) {
   if (actions.count > 0) {
     [sections addObject:[FFSection sectionWithTitle:nil rows:actions footer:_group.about]];
   }
-  [sections addObject:[FFSection sectionWithTitle:@"What Is in It" rows:rows footer:nil]];
+  [sections addObject:[FFSection sectionWithTitle:@"What Is in It"
+                                            count:paths.count
+                                           footer:nil
+                                            rowAt:rowAt]];
   return sections;
 }
 

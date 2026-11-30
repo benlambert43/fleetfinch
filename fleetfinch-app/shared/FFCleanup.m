@@ -43,10 +43,20 @@ static const uint64_t FFBlockBytes = 512;
 
 @end
 
-static NSDictionary *FFManifest(NSString *list) {
-  NSString *file = [list isEqualToString:FFListCydia] ? FFCydiaManifestPath : FFManifestPath;
+static NSDictionary *FFReadManifest(NSString *file) {
   NSDictionary *manifest = [NSDictionary dictionaryWithContentsOfFile:file];
   return [manifest isKindOfClass:[NSDictionary class]] ? manifest : @{};
+}
+
+static NSDictionary *FFManifest(NSString *list) {
+  static NSDictionary *stock;
+  static NSDictionary *cydia;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    stock = FFReadManifest(FFManifestPath);
+    cydia = FFReadManifest(FFCydiaManifestPath);
+  });
+  return [list isEqualToString:FFListCydia] ? cydia : stock;
 }
 
 static NSArray<NSString *> *FFPathsIn(id listed) {
@@ -215,17 +225,6 @@ FFCleanupCount *FFCountGroup(FFCleanupGroup *group, BOOL measure) {
   return count;
 }
 
-FFCleanupCount *FFCountList(NSString *list, BOOL measure,
-                            NSMutableDictionary<NSString *, FFCleanupCount *> *each) {
-  FFCleanupCount *total = [FFCleanupCount new];
-  for (FFCleanupGroup *group in FFGroupsOfList(list)) {
-    FFCleanupCount *count = FFCountGroup(group, measure);
-    each[group.identifier] = count;
-    [total add:count];
-  }
-  return total;
-}
-
 NSDictionary *FFReadJournal(void) {
   NSDictionary *journal = [NSDictionary dictionaryWithContentsOfFile:FFJournalPath];
   return [journal isKindOfClass:[NSDictionary class]] ? journal : @{};
@@ -301,10 +300,15 @@ NSString *FFHardwareValue(NSString *key) {
 }
 
 NSString *FFSystemVersion(void) {
-  NSDictionary *version = [NSDictionary
-    dictionaryWithContentsOfFile:@"/System/Library/CoreServices/SystemVersion.plist"];
-  NSString *product = version[@"ProductVersion"];
-  return [product isKindOfClass:[NSString class]] ? product : @"";
+  static NSString *system;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    NSDictionary *version = [NSDictionary
+      dictionaryWithContentsOfFile:@"/System/Library/CoreServices/SystemVersion.plist"];
+    NSString *product = version[@"ProductVersion"];
+    system = [product isKindOfClass:[NSString class]] ? [product copy] : @"";
+  });
+  return system;
 }
 
 BOOL FFListIsTested(NSString *list) {

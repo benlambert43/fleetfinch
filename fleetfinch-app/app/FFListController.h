@@ -27,10 +27,17 @@
 @property(nonatomic, copy) NSString *title;
 @property(nonatomic, copy) NSString *footer;
 @property(nonatomic, copy) NSArray<FFRow *> *rows;
+@property(nonatomic) NSUInteger count;
+@property(nonatomic, copy) FFRow * (^rowAt)(NSUInteger index);
 
 + (instancetype)sectionWithTitle:(NSString *)title
                             rows:(NSArray<FFRow *> *)rows
                           footer:(NSString *)footer;
++ (instancetype)sectionWithTitle:(NSString *)title
+                           count:(NSUInteger)count
+                          footer:(NSString *)footer
+                           rowAt:(FFRow * (^)(NSUInteger index))rowAt;
+- (FFRow *)rowAtIndex:(NSUInteger)index;
 
 @end
 

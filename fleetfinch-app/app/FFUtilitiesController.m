@@ -2,12 +2,13 @@
 
 #import "FFCleanupController.h"
 #import "FFCydiaController.h"
+#import "FFStore.h"
 
 @implementation FFUtilitiesController
 
-- (void)viewWillAppear:(BOOL)animated {
-  [super viewWillAppear:animated];
-  [self reload];
+- (void)viewDidAppear:(BOOL)animated {
+  [super viewDidAppear:animated];
+  [[FFStore shared] refresh];
 }
 
 - (NSArray<FFSection *> *)buildSections {

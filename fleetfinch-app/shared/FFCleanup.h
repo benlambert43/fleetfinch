@@ -64,8 +64,6 @@ NSString *FFKeptPath(NSString *path);
 FFItemState FFStateOfPath(NSString *path);
 uint64_t FFSpaceTaken(NSString *path, NSUInteger *entries, uint64_t *length);
 FFCleanupCount *FFCountGroup(FFCleanupGroup *group, BOOL measure);
-FFCleanupCount *FFCountList(NSString *list, BOOL measure,
-                            NSMutableDictionary<NSString *, FFCleanupCount *> *each);
 NSDictionary *FFReadJournal(void);
 NSDictionary *FFReadProgress(void);
 NSString *FFSendRequest(NSString *list, NSString *verb, NSArray<NSString *> *groups);

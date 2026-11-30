@@ -1,22 +1,7 @@
 #import "FFKeptController.h"
 
-#import <sys/stat.h>
-
 #import "FFCleanup.h"
-
-static BOOL FFIsHere(NSString *path) {
-  struct stat info;
-  return lstat(path.fileSystemRepresentation, &info) == 0 ||
-         (errno != ENOENT && errno != ENOTDIR);
-}
-
-NSUInteger FFMissingCount(FFLiftedComponent *component) {
-  NSUInteger missing = 0;
-  for (NSString *path in component.paths) {
-    missing += FFIsHere(path) ? 0 : 1;
-  }
-  return missing;
-}
+#import "FFStore.h"
 
 @implementation FFKeptController {
   FFLiftedComponent *_component;
@@ -31,22 +16,17 @@ NSUInteger FFMissingCount(FFLiftedComponent *component) {
   return self;
 }
 
-- (void)viewWillAppear:(BOOL)animated {
-  [super viewWillAppear:animated];
-  [self reload];
-}
-
 - (FFSection *)packageSection {
-  NSDictionary *lift = FFReadLift();
-  NSDictionary *recorded = lift[@"components"][_component.identifier][@"packages"];
+  FFStore *store = [FFStore shared];
+  NSDictionary *recorded = [store packagesOfComponent:_component.identifier];
   NSMutableArray<FFRow *> *rows = [NSMutableArray new];
   for (NSString *package in _component.packages) {
     NSString *version = [recorded isKindOfClass:[NSDictionary class]] ? recorded[package] : nil;
     [rows addObject:[FFRow rowWithTitle:package
                                  detail:[version isKindOfClass:[NSString class]] ? version : nil]];
   }
-  NSDate *lifted = lift[@"at"];
-  NSString *since = [lifted isKindOfClass:[NSDate class]]
+  NSDate *lifted = store.liftedAt;
+  NSString *since = lifted != nil
     ? [NSString stringWithFormat:@" Fleet Finch has kept it itself since %@, and dpkg no "
                                  @"longer lists these packages.",
                                  FFFormatDay(lifted)]
@@ -57,9 +37,11 @@ NSUInteger FFMissingCount(FFLiftedComponent *component) {
 }
 
 - (NSArray<FFSection *> *)buildSections {
+  FFStore *store = [FFStore shared];
   NSMutableArray<FFRow *> *rows = [NSMutableArray new];
   for (NSString *path in _component.paths) {
-    [rows addObject:[FFRow rowWithTitle:path detail:FFIsHere(path) ? @"Here" : @"Missing"]];
+    [rows addObject:[FFRow rowWithTitle:path
+                                 detail:[store isMissing:path] ? @"Missing" : @"Here"]];
   }
   return @[
     [self packageSection],

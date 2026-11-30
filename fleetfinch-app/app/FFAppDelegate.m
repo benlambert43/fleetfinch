@@ -3,6 +3,7 @@
 #import "FFAppsController.h"
 #import "FFHomeController.h"
 #import "FFSettingsController.h"
+#import "FFStore.h"
 #import "FFTheme.h"
 #import "FFUtilitiesController.h"
 
@@ -31,6 +32,7 @@
   ];
   self.window.rootViewController = tabs;
   [self.window makeKeyAndVisible];
+  [[FFStore shared] refresh];
   return YES;
 }
 
