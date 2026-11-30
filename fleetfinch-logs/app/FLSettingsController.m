@@ -145,14 +145,15 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
                               key:FLSettingDeleteAfter
                           choices:@[
                             @[ @"3 days", @(3 * day) ], @[ @"1 week", @(7 * day) ],
-                            @[ @"2 weeks", @(14 * day) ], @[ @"30 days", @(30 * day) ]
+                            @[ @"2 weeks", @(14 * day) ], @[ @"30 days", @(30 * day) ],
+                            @[ @"90 days", @(90 * day) ]
                           ]]];
   [keeping addRow:[self choiceRow:@"Largest the store may grow"
                               key:FLSettingStoreLimit
                           choices:@[
                             @[ @"250 MB", @(250 * megabyte) ], @[ @"500 MB", @(500 * megabyte) ],
                             @[ @"1 GB", @(1024 * megabyte) ], @[ @"2 GB", @(2048 * megabyte) ],
-                            @[ @"4 GB", @(4096 * megabyte) ]
+                            @[ @"4 GB", @(4096 * megabyte) ], @[ @"8 GB", @(8192 * megabyte) ]
                           ]]];
   [sections addObject:keeping];
 
@@ -160,14 +161,16 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
   [pace addRow:[self choiceRow:@"Processor, memory and battery"
                            key:FLSettingResourceInterval
                        choices:@[
-                         @[ @"Every 10 seconds", @10 ], @[ @"Every 30 seconds", @30 ],
-                         @[ @"Every minute", @60 ], @[ @"Every 5 minutes", @300 ]
+                         @[ @"Every 5 seconds", @5 ], @[ @"Every 10 seconds", @10 ],
+                         @[ @"Every 30 seconds", @30 ], @[ @"Every minute", @60 ],
+                         @[ @"Every 5 minutes", @300 ]
                        ]]];
   [pace addRow:[self choiceRow:@"Processes and services"
                            key:FLSettingProcessInterval
                        choices:@[
-                         @[ @"Every 2 seconds", @2 ], @[ @"Every 5 seconds", @5 ],
-                         @[ @"Every 15 seconds", @15 ], @[ @"Every minute", @60 ]
+                         @[ @"Every second", @1 ], @[ @"Every 2 seconds", @2 ],
+                         @[ @"Every 5 seconds", @5 ], @[ @"Every 15 seconds", @15 ],
+                         @[ @"Every minute", @60 ]
                        ]]];
   [pace addRow:[self choiceRow:@"Dumps and log files"
                            key:FLSettingImportInterval
@@ -178,15 +181,16 @@ static NSString *const FLSnapshotSwitch = @"snapshot";
   [pace addRow:[self choiceRow:@"Tracing calls and files"
                            key:FLSettingTraceInterval
                        choices:@[
-                         @[ @"Never", @0 ], @[ @"Every 15 minutes", @900 ],
-                         @[ @"Every 30 minutes", @1800 ], @[ @"Every hour", @(hour) ],
-                         @[ @"Every 6 hours", @(6 * hour) ]
+                         @[ @"Never", @0 ], @[ @"Every 10 minutes", @600 ],
+                         @[ @"Every 15 minutes", @900 ], @[ @"Every 30 minutes", @1800 ],
+                         @[ @"Every hour", @(hour) ], @[ @"Every 6 hours", @(6 * hour) ]
                        ]]];
   [pace addRow:[self choiceRow:@"Full snapshots"
                            key:FLSettingSnapshotInterval
                        choices:@[
-                         @[ @"Every 6 hours", @(6 * hour) ], @[ @"Every 12 hours", @(12 * hour) ],
-                         @[ @"Every day", @(day) ], @[ @"Every week", @(7 * day) ]
+                         @[ @"Every 3 hours", @(3 * hour) ], @[ @"Every 6 hours", @(6 * hour) ],
+                         @[ @"Every 12 hours", @(12 * hour) ], @[ @"Every day", @(day) ],
+                         @[ @"Every week", @(7 * day) ]
                        ]]];
   [sections addObject:pace];
 

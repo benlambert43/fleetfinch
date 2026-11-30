@@ -14,7 +14,7 @@ static NSString *const FLSpringBoardServices =
   @"/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices";
 static const NSTimeInterval FLServiceReload = 600;
 static const NSTimeInterval FLJobReload = 60;
-static const NSUInteger FLTopCount = 5;
+static const NSUInteger FLTopCount = 10;
 static const NSUInteger FLKernelTail = 160;
 static const NSUInteger FLKernelAnchor = 64;
 static NSString *const FLAppsState = @"apps";

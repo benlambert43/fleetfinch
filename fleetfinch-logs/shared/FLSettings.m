@@ -17,13 +17,13 @@ NSString *const FLSettingDisabledCollectors = @"DisabledCollectors";
 + (NSDictionary *)defaults {
   return @{
     FLSettingArchiveAfter : @(24 * 60 * 60),
-    FLSettingDeleteAfter : @(7 * 24 * 60 * 60),
-    FLSettingStoreLimit : @(1024.0 * 1024.0 * 1024.0),
-    FLSettingResourceInterval : @30,
-    FLSettingProcessInterval : @5,
-    FLSettingSnapshotInterval : @(24 * 60 * 60),
-    FLSettingImportInterval : @300,
-    FLSettingTraceInterval : @1800,
+    FLSettingDeleteAfter : @(30 * 24 * 60 * 60),
+    FLSettingStoreLimit : @(4096.0 * 1024.0 * 1024.0),
+    FLSettingResourceInterval : @5,
+    FLSettingProcessInterval : @2,
+    FLSettingSnapshotInterval : @(6 * 60 * 60),
+    FLSettingImportInterval : @60,
+    FLSettingTraceInterval : @900,
     FLSettingDisabledCollectors : @[],
   };
 }
