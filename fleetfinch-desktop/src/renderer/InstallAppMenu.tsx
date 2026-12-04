@@ -34,6 +34,17 @@ const menuItem = `flex w-full items-center justify-between gap-8 rounded-md
   px-2.5 py-1.5 text-left text-body outline-none focus:bg-menu-border/50
   aria-disabled:text-menu-muted`;
 
+function versionChange(version: string, installed: string | null): string {
+  if (installed === null) {
+    return `install ${version}`;
+  }
+  const order = compareVersions(version, installed);
+  if (order === 0) {
+    return `reinstall ${version}`;
+  }
+  return order > 0 ? `update to ${version}` : `downgrade to ${version}`;
+}
+
 function buildAction(
   build: OwnAppBuild | undefined,
   installed: string | null | undefined,
@@ -41,21 +52,21 @@ function buildAction(
   if (build === undefined) {
     return "";
   }
-  if (build.state !== "built") {
-    return build.state === "missing" ? "Not built" : "Not available";
+  switch (build.state) {
+    case "unavailable":
+      return "Not available";
+    case "missing":
+      return build.version === null
+        ? "Build and install"
+        : `Build and ${versionChange(build.version, installed ?? null)}`;
+    case "built": {
+      if (installed === undefined) {
+        return build.version;
+      }
+      const change = versionChange(build.version, installed);
+      return `${change.charAt(0).toUpperCase()}${change.slice(1)}`;
+    }
   }
-  const { version } = build;
-  if (installed === undefined) {
-    return version;
-  }
-  if (installed === null) {
-    return `Install ${version}`;
-  }
-  const order = compareVersions(version, installed);
-  if (order === 0) {
-    return `Reinstall ${version}`;
-  }
-  return order > 0 ? `Update to ${version}` : `Downgrade to ${version}`;
 }
 
 export function InstallAppMenu({
@@ -165,7 +176,7 @@ export function InstallAppMenu({
       >
         {ownAppIds.map((id) => {
           const build = builds?.find((entry) => entry.id === id);
-          const ready = build === undefined || build.state === "built";
+          const ready = build?.state !== "unavailable";
           return (
             <button
               key={id}

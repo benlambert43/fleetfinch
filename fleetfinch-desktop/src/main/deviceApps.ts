@@ -6,6 +6,7 @@ import { pipeline, Transform } from "node:stream";
 import { type BrowserWindow, dialog } from "electron";
 
 import {
+  buildInstallSteps,
   deviceAppsTaskId,
   type DeviceInventoryResult,
   type DevicePackageInstall,
@@ -52,7 +53,7 @@ import {
   sshFailed,
 } from "@/main/devices.ts";
 import { logAppError, openLogGroup } from "@/main/logs.ts";
-import { findOwnAppBuild } from "@/main/ownApps.ts";
+import { buildOwnApp, findOwnAppBuild } from "@/main/ownApps.ts";
 import {
   awake,
   hasSsh,
@@ -642,21 +643,19 @@ async function remove(
 
 async function runInstall(
   device: Device,
-  file: string,
   expected: string | null,
   title: string,
+  steps: readonly DeviceTaskStep[],
+  prepare: (task: Task) => Promise<string>,
 ): Promise<DevicePackageInstall> {
   const { address } = device;
   if (active.has(address)) {
     return failure(busy);
   }
   active.add(address);
-  const task = openTask(
-    deviceAppsTaskId(address),
-    title,
-    taskSteps(installSteps),
-  );
+  const task = openTask(deviceAppsTaskId(address), title, taskSteps(steps));
   try {
+    const file = await prepare(task);
     const result = await withPriority(() =>
       awake(address, () => install(device, file, expected, task)),
     );
@@ -698,9 +697,10 @@ export async function installDevicePackage(
   lastFolder = path.dirname(file);
   return runInstall(
     device,
-    file,
     expected,
     `Install ${path.basename(file)} on ${displayName(device)}`,
+    installSteps,
+    () => Promise.resolve(file),
   );
 }
 
@@ -722,11 +722,30 @@ export async function installOwnApp(
   if (build.state === "failed") {
     return failure(build.message);
   }
+  const target = displayName(device);
+  if (build.state === "built") {
+    return runInstall(
+      device,
+      id,
+      `Install ${ownAppNames[id]} ${build.version} on ${target}`,
+      installSteps,
+      () => Promise.resolve(build.file),
+    );
+  }
   return runInstall(
     device,
-    build.file,
     id,
-    `Install ${ownAppNames[id]} ${build.version} on ${displayName(device)}`,
+    `Build and install ${ownAppNames[id]} on ${target}`,
+    buildInstallSteps,
+    async (task) => {
+      const built = await buildOwnApp(id, {
+        progress: (message, fraction) => {
+          task.step("build", message, fraction);
+        },
+        log: task.log,
+      });
+      return built.file;
+    },
   );
 }
 

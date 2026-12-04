@@ -61,16 +61,19 @@ export const installSteps = [
   "refresh",
 ] as const;
 
+export const buildInstallSteps = ["build", ...installSteps] as const;
+
 export const removeSteps = ["remove", "refresh"] as const;
 
 export const listSteps = ["list"] as const;
 
 export type DeviceTaskStep =
-  | (typeof installSteps)[number]
+  | (typeof buildInstallSteps)[number]
   | (typeof removeSteps)[number]
   | (typeof listSteps)[number];
 
 export const deviceTaskStepLabels: Record<DeviceTaskStep, string> = {
+  build: "Build the package",
   read: "Read the package",
   copy: "Copy it to the device",
   check: "Check it on the device",
@@ -106,7 +109,9 @@ export const ownAppNames: Record<OwnAppId, string> = {
 };
 
 export type OwnAppBuild = { id: OwnAppId } & (
-  { state: "built"; version: string } | { state: "missing" | "unavailable" }
+  | { state: "built"; version: string }
+  | { state: "missing"; version: string | null }
+  | { state: "unavailable" }
 );
 
 export type DevicePackageRemoval =
